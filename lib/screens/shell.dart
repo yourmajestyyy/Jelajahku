@@ -3,7 +3,8 @@ import '../theme.dart';
 import 'home.dart';
 import 'map_screen.dart';
 import 'add_place.dart';
-import 'achievements.dart';
+import 'feed.dart';
+import '../social.dart';
 import 'profile.dart';
 
 class Shell extends StatefulWidget {
@@ -15,7 +16,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _i = 0;
-  static const _pages = [HomeScreen(), MapScreen(), AchievementScreen(), ProfileScreen()];
+  static const _pages = [HomeScreen(), FeedScreen(), MapScreen(), ProfileScreen()];
+
+  @override
+  void initState() {
+    super.initState();
+    Social.ensureProfile();
+  }
 
   Widget _nav(int idx, IconData icon, String label) {
     final on = _i == idx;
@@ -55,9 +62,9 @@ class _ShellState extends State<Shell> {
         height: 64,
         child: Row(children: [
           _nav(0, Icons.home_filled, 'Beranda'),
-          _nav(1, Icons.map_outlined, 'Peta Saya'),
+          _nav(1, Icons.explore_outlined, 'Jelajah'),
           const SizedBox(width: 64),
-          _nav(2, Icons.emoji_events_outlined, 'Pencapaian'),
+          _nav(2, Icons.map_outlined, 'Peta'),
           _nav(3, Icons.person_outline, 'Profil'),
         ]),
       ),
