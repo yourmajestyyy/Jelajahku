@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
 import '../theme.dart';
@@ -6,12 +7,27 @@ import '../widgets.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _logout(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Keluar?'),
+        content: const Text('Kamu harus masuk lagi untuk melanjutkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keluar')),
+        ],
+      ),
+    );
+    if (ok == true) await FirebaseAuth.instance.signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profil'),
-        actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.settings_outlined))],
+        actions: [IconButton(onPressed: () => _logout(context), icon: const Icon(Icons.logout))],
       ),
       body: AnimatedBuilder(
         animation: appState,
@@ -26,11 +42,12 @@ class ProfileScreen extends StatelessWidget {
                 CircleAvatar(
                   radius: 44,
                   backgroundColor: kOrange,
-                  child: Text(appState.userName[0],
+                  child: Text(initial(appState.userName),
                       style: const TextStyle(fontSize: 36, color: Colors.white, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(height: 12),
                 Text(appState.userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kInk)),
+                Text(appState.email, style: const TextStyle(color: Colors.black54, fontSize: 13)),
                 const SizedBox(height: 8),
                 Chip(
                   avatar: Icon(top?.icon ?? Icons.explore, size: 18, color: top?.color ?? Colors.black54),
@@ -40,7 +57,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Row(children: [
-                  Stat('Tempat', '${appState.places.length}'),
+                  Stat('Tempat', '${appState.mine.length}'),
                   Stat('Poin', '${appState.points}'),
                   Stat('Achievement', '${appState.unlocked}/${achievements.length}'),
                 ]),

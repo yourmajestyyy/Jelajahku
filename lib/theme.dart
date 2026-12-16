@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 const kOrange = Color(0xFFFC4C02);
+const kOrangeDark = Color(0xFFD93A00);
 const kInk = Color(0xFF242428);
 const kBg = Color(0xFFF4F4F6);
 

@@ -1,8 +1,14 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'firebase_options.dart';
 import 'theme.dart';
-import 'screens/shell.dart';
+import 'screens/auth.dart';
 
-void main() => runApp(const JelajahkuApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const JelajahkuApp());
+}
 
 class JelajahkuApp extends StatelessWidget {
   const JelajahkuApp({super.key});
@@ -12,6 +18,6 @@ class JelajahkuApp extends StatelessWidget {
         title: 'Jelajahku',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: const Shell(),
+        home: const AuthGate(),
       );
 }

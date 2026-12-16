@@ -1,18 +1,25 @@
-# Jelajahku
+# Jelajahku v0.2
 
-Jurnal perjalanan bergamifikasi: submit tempat yang pernah dikunjungi, lihat di peta, buka achievement berjenjang. Tampilan ala Strava (oranye #FC4C02).
+Login (Firebase Auth) + submit tempat dengan foto kamera ber-watermark + GPS wajib aktif.
 
-## Cara menjalankan
-1. `flutter create jelajahku` (bikin folder android/ios dll)
-2. Ganti isi `lib/` dan `pubspec.yaml` di project itu dengan yang ada di zip ini
-3. Hapus `test/widget_test.dart` (bawaan template, nggak cocok)
-4. `flutter pub get` lalu `flutter run`
-5. Android release: tambahkan `<uses-permission android:name="android.permission.INTERNET"/>` di `android/app/src/main/AndroidManifest.xml` supaya peta muncul
+## Database
+Firebase (Spark/gratis): Authentication (Email/Password) + Cloud Firestore.
+Foto disimpan sebagai base64 di dokumen Firestore (tanpa Firebase Storage), sudah diperkecil & dikompres (~100-200 KB).
 
-## Struktur
-- `lib/data.dart` - model, kategori, achievement, state (data awal contoh, belum disimpan permanen)
-- `lib/screens/` - Beranda, Peta Saya, Tambah Tempat, Pencapaian, Profil
-- Peta: flutter_map + tile OpenStreetMap (tanpa API key; untuk produksi pakai penyedia tile sendiri)
+## Setup
+1. Firebase Console: buat project, aktifkan **Authentication > Email/Password** dan **Firestore Database**.
+2. Firestore > Rules: tempel isi `firestore.rules`, lalu Publish.
+3. Di folder project: `dart pub global activate flutterfire_cli`, lalu `flutterfire configure`
+   (pilih project + platform android/web/windows). Ini menimpa `lib/firebase_options.dart`.
+4. Android: di `android/app/build.gradle(.kts)` set `minSdk = 23`; di `AndroidManifest.xml` tambahkan
+   `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`.
+   iOS: isi `NSCameraUsageDescription` dan `NSLocationWhenInUseUsageDescription` di Info.plist.
+5. `flutter pub get` lalu `flutter run`.
 
-## Langkah berikutnya
-Firebase Auth + Firestore, lokasi GPS (geolocator), foto tempat, fitur sosial (follow & kudos beneran).
+## Anti-bohong (cara kerjanya)
+- Foto hanya dari kamera (tanpa galeri) dan lokasi diambil otomatis dari GPS saat foto - tidak bisa dipilih manual.
+- GPS mati / izin ditolak = tidak bisa submit. Lokasi palsu (mock) di Android ditolak. Akurasi > 150 m ditolak.
+- Watermark (nama, tempat, koordinat, jam) dibakar ke foto. Nama/kategori dikunci setelah foto diambil.
+- Waktu simpan memakai waktu server Firestore. Rules membatasi tiap user hanya bisa menulis atas namanya.
+- Di Windows/Chrome kamera tidak tersedia: mode debug memakai galeri dan ditandai "Mode uji" (tidak terverifikasi).
+  Untuk verifikasi asli, jalankan di HP.

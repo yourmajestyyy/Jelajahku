@@ -12,7 +12,7 @@ class AchievementScreen extends StatelessWidget {
       body: AnimatedBuilder(
         animation: appState,
         builder: (_, __) {
-          final ps = appState.places;
+          final ps = appState.mine;
           return ListView(padding: const EdgeInsets.only(bottom: 100), children: [
             for (final a in achievements) _tile(a, ps),
           ]);

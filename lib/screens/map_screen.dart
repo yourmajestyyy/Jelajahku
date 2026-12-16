@@ -32,9 +32,18 @@ class _MapScreenState extends State<MapScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      builder: (_) => Padding(
+      isScrollControlled: true,
+      builder: (_) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (p.photo != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.memory(p.photo!, height: 200, width: double.infinity, fit: BoxFit.cover),
+              ),
+            ),
           Row(children: [
             SizedBox(width: 40, height: 40, child: Pin(p.category)),
             const SizedBox(width: 12),
@@ -43,7 +52,10 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ]),
           const SizedBox(height: 8),
-          Text('${p.category.name} · ${fmtDate(p.date)}', style: const TextStyle(color: Colors.black54)),
+          Row(children: [
+            Expanded(child: Text('${p.category.name} · ${fmtDate(p.date)}', style: const TextStyle(color: Colors.black54))),
+            VerifiedBadge(p.verified),
+          ]),
           if (p.note.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(p.note),
@@ -61,14 +73,14 @@ class _MapScreenState extends State<MapScreen> {
       body: AnimatedBuilder(
         animation: appState,
         builder: (_, __) {
-          final ps = appState.places.where((p) => filter == null || p.category.name == filter).toList();
+          final ps = appState.mine.where((p) => filter == null || p.category.name == filter).toList();
           final options = ps.isEmpty
               ? MapOptions(initialCenter: const LatLng(-2.5, 118), initialZoom: 4)
               : MapOptions(
                   initialCameraFit: CameraFit.bounds(
                     bounds: LatLngBounds.fromPoints(ps.map((p) => p.pos).toList()),
                     padding: const EdgeInsets.all(70),
-                    maxZoom: 9,
+                    maxZoom: 14,
                   ),
                 );
           return Stack(children: [
@@ -105,6 +117,15 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ),
+            if (ps.isEmpty)
+              const Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Belum ada tempat di sini.\nSubmit dulu lewat tombol kamera.', textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
           ]);
         },
       ),

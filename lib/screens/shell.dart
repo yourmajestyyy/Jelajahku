@@ -44,7 +44,7 @@ class _ShellState extends State<Shell> {
           context,
           MaterialPageRoute(fullscreenDialog: true, builder: (_) => const AddPlaceScreen()),
         ),
-        child: const Icon(Icons.add, size: 30),
+        child: const Icon(Icons.add_a_photo, size: 26),
       ),
       bottomNavigationBar: BottomAppBar(
         color: Colors.white,

@@ -1,5 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'repo.dart';
 
 class Category {
   final String name, type;
@@ -17,14 +23,47 @@ const categories = [
   Category('Budaya', 'Penjelajah Budaya', Icons.account_balance, Color(0xFFF9A825)),
 ];
 
-Category catByName(String n) => categories.firstWhere((c) => c.name == n);
-
 class Place {
-  final String name, note;
+  final String id, uid, userName, name, note;
   final Category category;
   final LatLng pos;
   final DateTime date;
-  const Place(this.name, this.category, this.pos, this.date, [this.note = '']);
+  final Uint8List? photo;
+  final double accuracy;
+  final bool verified;
+
+  const Place({
+    required this.id,
+    required this.uid,
+    required this.userName,
+    required this.name,
+    required this.note,
+    required this.category,
+    required this.pos,
+    required this.date,
+    required this.photo,
+    required this.accuracy,
+    required this.verified,
+  });
+
+  factory Place.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data();
+    final ts = m['createdAt'];
+    final b64 = m['photo'];
+    return Place(
+      id: d.id,
+      uid: (m['uid'] ?? '') as String,
+      userName: (m['userName'] ?? 'Penjelajah') as String,
+      name: (m['name'] ?? '') as String,
+      note: (m['note'] ?? '') as String,
+      category: categories.firstWhere((c) => c.name == m['category'], orElse: () => categories.first),
+      pos: LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble()),
+      date: ts is Timestamp ? ts.toDate() : DateTime.now(),
+      photo: b64 is String && b64.isNotEmpty ? base64Decode(b64) : null,
+      accuracy: ((m['accuracy'] ?? 0) as num).toDouble(),
+      verified: (m['verified'] ?? false) as bool,
+    );
+  }
 }
 
 const tierNames = ['Perunggu', 'Perak', 'Emas'];
@@ -62,36 +101,59 @@ const achievements = [
   Achievement('Pelestari Budaya', 'Datangi situs budaya', Icons.account_balance, 'Budaya', [1, 3, 6]),
 ];
 
+/// State milik user yang sedang login: tempat-tempat yang ia submit.
 class AppState extends ChangeNotifier {
-  final String userName = 'Paduka';
+  List<Place> mine = [];
+  String? error;
+  StreamSubscription<List<Place>>? _sub;
 
-  final List<Place> places = [
-    Place('Gunung Bromo', catByName('Gunung'), const LatLng(-7.9425, 112.9530), DateTime(2026, 11, 3), 'Sunrise dari Penanjakan, dingin banget tapi worth it.'),
-    Place('Pantai Kuta', catByName('Pantai'), const LatLng(-8.7184, 115.1686), DateTime(2026, 10, 21), 'Sore-sore nunggu sunset.'),
-    Place('Danau Toba', catByName('Danau'), const LatLng(2.6845, 98.8756), DateTime(2026, 9, 14), 'Nyebrang ke Samosir.'),
-    Place('Malioboro', catByName('Kota'), const LatLng(-7.7926, 110.3657), DateTime(2026, 8, 30), 'Gudeg dan jalan kaki sampai capek.'),
-    Place('Candi Borobudur', catByName('Budaya'), const LatLng(-7.6079, 110.2038), DateTime(2026, 8, 29)),
-  ];
+  User? get user => FirebaseAuth.instance.currentUser;
+  String get userName {
+    final n = user?.displayName;
+    if (n != null && n.trim().isNotEmpty) return n.trim();
+    return user?.email?.split('@').first ?? 'Penjelajah';
+  }
 
-  int get points => places.length * 10;
-  int get unlocked => achievements.where((a) => a.tier(places) >= 0).length;
-  int countIn(Category c) => places.where((p) => p.category == c).length;
+  String get email => user?.email ?? '';
+
+  void start(String uid) {
+    _sub?.cancel();
+    _sub = Repo.mine(uid).listen((l) {
+      mine = l;
+      error = null;
+      notifyListeners();
+    }, onError: (Object e) {
+      error = '$e';
+      notifyListeners();
+    });
+  }
+
+  void stop() {
+    _sub?.cancel();
+    _sub = null;
+    mine = [];
+    notifyListeners();
+  }
+
+  void refreshUser() => notifyListeners();
+
+  int get points => mine.length * 10;
+  int get unlocked => achievements.where((a) => a.tier(mine) >= 0).length;
+  int countIn(Category c) => mine.where((p) => p.category == c).length;
 
   Category? get topCategory {
-    if (places.isEmpty) return null;
+    if (mine.isEmpty) return null;
     return categories.reduce((a, b) => countIn(b) > countIn(a) ? b : a);
   }
 
-  /// Menambah tempat, mengembalikan daftar achievement yang baru terbuka.
-  List<String> add(Place p) {
-    final before = {for (final a in achievements) a.title: a.tier(places)};
-    places.insert(0, p);
+  /// Achievement yang akan terbuka kalau [p] ditambahkan.
+  List<String> unlockedBy(Place p) {
+    final after = [p, ...mine];
     final out = <String>[];
     for (final a in achievements) {
-      final t = a.tier(places);
-      if (t > before[a.title]!) out.add('${a.title} · ${tierNames[t]}');
+      final t1 = a.tier(after);
+      if (t1 > a.tier(mine)) out.add('${a.title} · ${tierNames[t1]}');
     }
-    notifyListeners();
     return out;
   }
 }
