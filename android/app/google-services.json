@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "715324294605",
+    "project_id": "laporkampus-77fd0",
+    "storage_bucket": "laporkampus-77fd0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:715324294605:android:efabe51ce79ab040a83084",
+        "android_client_info": {
+          "package_name": "com.example.jelajahku"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZg_fTDa5gD_4HyuKISzv5306xnsXNR9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:715324294605:android:7978769807ebf1d6a83084",
+        "android_client_info": {
+          "package_name": "com.example.lapor_kampus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZg_fTDa5gD_4HyuKISzv5306xnsXNR9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
