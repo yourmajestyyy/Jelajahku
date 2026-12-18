@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../chat.dart';
 import '../comments.dart';
 import '../data.dart';
 import '../social.dart';
@@ -189,12 +190,20 @@ class PostView extends StatelessWidget {
           bottom: 24,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              GestureDetector(
+              Flexible(child: GestureDetector(
                 onTap: preview ? null : () => openProfile(context, p.uid, p.userName),
-                child: Text('@${p.userName}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-              ),
+                child: Text('@${p.userName}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16), overflow: TextOverflow.ellipsis),
+              )),
               const SizedBox(width: 8),
-              if (!preview && p.uid != Social.me) FollowButton(p.uid),
+              if (!preview && p.uid != Social.me) ...[
+                FollowButton(p.uid),
+                IconButton(
+                  tooltip: 'Kirim pesan',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => openChat(context, p.uid, p.userName),
+                  icon: const Icon(Icons.mail_outline, color: Colors.white, size: 22),
+                ),
+              ],
             ]),
             const SizedBox(height: 6),
             _caption(),
