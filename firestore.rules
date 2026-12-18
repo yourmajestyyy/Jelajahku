@@ -1,49 +1,180 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /places/{id}/likes/{uid} {
-      allow read: if request.auth != null;
-      allow write: if request.auth.uid == uid;
+
+    // ---------- helper ----------
+    function signedIn() {
+      return request.auth != null;
     }
+    function isMe(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    // dokumen penanda (like / follow / simpan): hanya field 'at' = waktu server
+    function validMark() {
+      return request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+    function validCategory(c) {
+      return c in [
+        'Gunung', 'Pantai', 'Air Terjun', 'Danau', 'Hutan', 'Pulau', 'Gua', 'Camping',
+        'Kafe', 'Restoran', 'Jajanan', 'Toko Roti',
+        'Museum', 'Pertunjukan', 'Ibadah', 'Galeri Seni',
+        'Landmark', 'Taman Kota', 'Pasar', 'Mal', 'Titik Pandang', 'Rooftop',
+        'Olahraga', 'Taman Bermain', 'Acara', 'Buku & Pustaka',
+        'Bandara', 'Stasiun', 'Hotel',
+        'Kuliner', 'Kota', 'Budaya'
+      ];
+    }
+
+    // ---------- likes tempat ----------
+    match /places/{id}/likes/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid) && validMark();
+      allow delete: if isMe(uid);
+    }
+
+    // ---------- postingan ----------
     match /posts/{id} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
-        && request.resource.data.photo.size() < 950000 && request.resource.data.caption.size() <= 500;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['uid', 'userName', 'caption', 'hashtags', 'placeName', 'photo', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() <= 40
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 500
+        && request.resource.data.hashtags is list
+        && request.resource.data.hashtags.size() <= 30
+        && (request.resource.data.placeName == null
+            || (request.resource.data.placeName is string
+                && request.resource.data.placeName.size() <= 100))
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() < 950000
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isMe(resource.data.uid);
+
       match /likes/{u} {
-        allow read: if request.auth != null;
-        allow write: if request.auth.uid == u;
+        allow read: if signedIn();
+        allow create, update: if isMe(u) && validMark();
+        allow delete: if isMe(u);
+      }
+
+      match /comments/{cid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'userName', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 40
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        // pemilik komentar ATAU pemilik postingan boleh menghapus
+        allow delete: if isMe(resource.data.uid)
+          || isMe(get(/databases/$(database)/documents/posts/$(id)).data.uid);
       }
     }
+
+    // ---------- username unik ----------
     match /usernames/{n} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && n.matches('^[a-z0-9_.]{3,20}$')
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
+
+    // ---------- profil & relasi ----------
     match /users/{uid} {
-      allow read: if request.auth != null;
-      allow write: if request.auth.uid == uid;
+      allow read: if signedIn();
+      allow write: if isMe(uid)
+        && !request.resource.data.keys().hasAny(['xp', 'level'])
+        && request.resource.data.get('visibility', 'public') in ['public', 'followers', 'private']
+        && request.resource.data.get('username', 'abc').matches('^[a-z0-9_.]{3,20}$');
+      allow delete: if false;
+
       match /following/{other} {
-        allow read: if request.auth != null;
-        allow write: if request.auth.uid == uid;
+        allow read: if signedIn();
+        allow create, update: if isMe(uid) && validMark();
+        allow delete: if isMe(uid);
       }
       match /followers/{other} {
-        allow read: if request.auth != null;
-        allow write: if request.auth.uid == other;
+        allow read: if signedIn();
+        allow create, update: if isMe(other) && validMark();
+        allow delete: if isMe(other);
       }
       match /saved/{post} {
-        allow read, write: if request.auth.uid == uid;
+        allow read: if isMe(uid);
+        allow create, update: if isMe(uid) && validMark();
+        allow delete: if isMe(uid);
       }
     }
+
+    // ---------- tempat (sumber XP, jadi dicek ketat) ----------
     match /places/{id} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow read: if signedIn();
+
+      allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt == request.time
+        && request.resource.data.get('userName', 'x') is string
+        && request.resource.data.get('userName', 'x').size() <= 40
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() >= 1
+        && request.resource.data.get('name', '').size() <= 100
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 1000
+        && request.resource.data.get('category', '') is string
+        && validCategory(request.resource.data.get('category', ''))
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.get('accuracy', 0) is number
+        && request.resource.data.get('accuracy', 0) >= 0
+        && request.resource.data.get('accuracy', 0) <= 150
+        && request.resource.data.get('verified', false) is bool
         && request.resource.data.photo is string
         && request.resource.data.photo.size() < 700000;
-      allow update, delete: if request.auth != null
-        && resource.data.uid == request.auth.uid;
+
+      // Pemilik boleh edit nama/catatan/kategori, tapi bukan data bukti (lokasi, waktu, verifikasi)
+      allow update: if isMe(resource.data.uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.lat == resource.data.lat
+        && request.resource.data.lng == resource.data.lng
+        && request.resource.data.get('accuracy', 0) == resource.data.get('accuracy', 0)
+        && request.resource.data.get('verified', false) == resource.data.get('verified', false)
+        && request.resource.data.get('name', '').size() >= 1
+        && request.resource.data.get('name', '').size() <= 100
+        && request.resource.data.get('note', '').size() <= 1000
+        && validCategory(request.resource.data.get('category', ''));
+
+      allow delete: if isMe(resource.data.uid);
     }
+
+    // ---------- laporan konten (hanya bisa ditulis, dibaca lewat Firebase Console) ----------
+    match /reports/{rid} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['reporterUid', 'type', 'targetId', 'targetOwner', 'reason', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.type in ['post', 'comment']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() <= 120
+        && request.resource.data.targetOwner is string
+        && request.resource.data.reason in ['Spam', 'Konten tidak pantas', 'Pelecehan', 'Informasi palsu', 'Lainnya']
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Selain path di atas: otomatis ditolak
   }
 }
