@@ -3,11 +3,21 @@ import 'package:flutter_map/flutter_map.dart';
 import 'data.dart';
 import 'theme.dart';
 
+// Server CARTO sekarang minta API key, jadi pakai OpenStreetMap lalu digelapkan lewat filter warna.
+const _invert = ColorFilter.matrix(<double>[
+  -0.9, 0, 0, 0, 255, //
+  0, -0.9, 0, 0, 255,
+  0, 0, -0.9, 0, 255,
+  0, 0, 0, 1, 0,
+]);
+
 TileLayer darkTiles() => TileLayer(
-      urlTemplate: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-      subdomains: const ['a', 'b', 'c', 'd'],
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       userAgentPackageName: 'com.example.jelajahku',
+      tileBuilder: (context, tile, _) => isDark.value ? ColorFiltered(colorFilter: _invert, child: tile) : tile,
     );
+
+TileLayer osmTiles() => darkTiles();
 
 const _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 String two(int n) => n.toString().padLeft(2, '0');
@@ -26,13 +36,13 @@ String timeAgo(DateTime d) {
   return '$days hari lalu';
 }
 
-Widget sectionTitle(IconData icon, String text, {String? trailing, Color color = cTealLight}) => Padding(
+Widget sectionTitle(IconData icon, String text, {String? trailing, Color? color}) => Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       child: Row(children: [
-        Icon(icon, size: 20, color: color),
+        Icon(icon, size: 20, color: color ?? cTealLight),
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-        if (trailing != null) Text(trailing, style: const TextStyle(fontSize: 12.5, color: cMuted)),
+        if (trailing != null) Text(trailing, style: TextStyle(fontSize: 12.5, color: cMuted)),
       ]),
     );
 
@@ -40,14 +50,14 @@ class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? color;
   final Color? borderColor;
   const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
-    this.color = cCard,
+    this.color,
     this.borderColor,
   });
 
@@ -57,7 +67,7 @@ class Panel extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? cCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor ?? cBorder),
       ),
@@ -70,13 +80,15 @@ class Panel extends StatelessWidget {
 
 class Pill extends StatelessWidget {
   final String text;
-  final Color color;
+  final Color? color;
   final IconData? icon;
   final Color? bg;
-  const Pill(this.text, {super.key, this.color = cTealLight, this.icon, this.bg});
+  const Pill(this.text, {super.key, this.color, this.icon, this.bg});
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final color = this.color ?? cTealLight;
+    return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(color: bg ?? color.withAlpha(36), borderRadius: BorderRadius.circular(99)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -89,6 +101,7 @@ class Pill extends StatelessWidget {
           ),
         ]),
       );
+  }
 }
 
 class VerifiedBadge extends StatelessWidget {
@@ -107,8 +120,8 @@ class VerifiedBadge extends StatelessWidget {
 
 class GradBar extends StatelessWidget {
   final double value;
-  final Color a, b;
-  const GradBar(this.value, {super.key, this.a = cTeal, this.b = cGreen});
+  final Color? a, b;
+  const GradBar(this.value, {super.key, this.a, this.b});
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -119,7 +132,7 @@ class GradBar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
             widthFactor: value.clamp(0.0, 1.0).toDouble(),
-            child: Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [a, b]))),
+            child: Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [a ?? cTeal, b ?? cGreen]))),
           ),
         ),
       );
@@ -133,7 +146,7 @@ class Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: cMuted)),
+          Text(label, style: TextStyle(fontSize: 11.5, color: cMuted)),
           const SizedBox(height: 3),
           Text(value,
               maxLines: 1,
@@ -220,7 +233,7 @@ class PlacePhoto extends StatelessWidget {
           height: height,
           width: double.infinity,
           color: cCard,
-          child: const Center(child: Icon(Icons.image_not_supported_outlined, color: cMuted)),
+          child: Center(child: Icon(Icons.image_not_supported_outlined, color: cMuted)),
         );
 }
 
@@ -262,12 +275,12 @@ class BrandBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: cBorder),
               ),
-              child: const Icon(Icons.explore, color: cTealLight, size: 22),
+              child: Icon(Icons.explore, color: cTealLight, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('JELAJAHKU',
+                Text('JELAJAHKU',
                     style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: cTealLight)),
                 Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ]),
@@ -304,25 +317,25 @@ class LevelCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: cTeal.withAlpha(120)),
             ),
-            child: const Icon(Icons.explore, size: 30, color: cTealLight),
+            child: Icon(Icons.explore, size: 30, color: cTealLight),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Level ${appState.level}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               Text(appState.levelTitle,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cTealLight)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cTealLight)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('Lencana', style: TextStyle(fontSize: 11, color: cMuted)),
+            Text('Lencana', style: TextStyle(fontSize: 11, color: cMuted)),
             Text('${appState.badgeCount} Terbuka',
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: cOrange)),
           ]),
         ]),
         const SizedBox(height: 16),
         Row(children: [
-          const Text('Kemajuan Ekspedisi', style: TextStyle(fontSize: 12, color: cMuted)),
+          Text('Kemajuan Ekspedisi', style: TextStyle(fontSize: 12, color: cMuted)),
           const Spacer(),
           Text('$xpIn / $per XP', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
@@ -332,7 +345,7 @@ class LevelCard extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: Text('${per - xpIn} XP lagi menuju Level ${appState.level + 1}',
-              style: const TextStyle(fontSize: 12, color: cMuted)),
+              style: TextStyle(fontSize: 12, color: cMuted)),
         ),
       ]),
     );

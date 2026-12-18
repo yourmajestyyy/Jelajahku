@@ -68,7 +68,7 @@ class _ShellState extends State<Shell> {
         child: Row(children: [
           _nav(0, Icons.map_outlined, Icons.map, 'Peta'),
           _nav(1, Icons.explore_outlined, Icons.explore, 'Jelajah'),
-          const Expanded(
+          Expanded(
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
