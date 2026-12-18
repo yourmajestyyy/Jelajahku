@@ -14,6 +14,21 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly(['at'])
         && request.resource.data.at == request.time;
     }
+    // chat 1-lawan-1: ID dokumen = dua uid diurutkan, dipisah '_'
+    function chatMember(chatId) {
+      return signedIn()
+        && chatId.split('_').size() == 2
+        && request.auth.uid in chatId.split('_');
+    }
+    function validChat() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['members', 'names', 'lastText', 'lastAt', 'lastSender'])
+        && d.members is list && d.members.size() == 2
+        && d.names is map && d.names.size() <= 2
+        && d.lastText is string && d.lastText.size() <= 1000
+        && d.lastSender == request.auth.uid
+        && d.lastAt == request.time;
+    }
     function validCategory(c) {
       return c in [
         'Gunung', 'Pantai', 'Air Terjun', 'Danau', 'Hutan', 'Pulau', 'Gua', 'Camping',
@@ -158,6 +173,29 @@ service cloud.firestore {
         && validCategory(request.resource.data.get('category', ''));
 
       allow delete: if isMe(resource.data.uid);
+    }
+
+    // ---------- chat pribadi ----------
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if chatMember(chatId) && validChat()
+        && request.resource.data.members.hasAll(chatId.split('_'));
+      allow update: if chatMember(chatId) && validChat()
+        && request.resource.data.members == resource.data.members;
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if chatMember(chatId);
+        allow create: if chatMember(chatId)
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isMe(resource.data.uid);
+      }
     }
 
     // ---------- laporan konten (hanya bisa ditulis, dibaca lewat Firebase Console) ----------
