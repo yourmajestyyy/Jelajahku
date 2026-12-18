@@ -46,4 +46,39 @@ class Social {
     }
     return out.where((p) => p.uid != me).toList();
   }
+
+  static final _un = RegExp(r'^[a-z0-9_.]{3,20}$');
+
+  /// Mengembalikan pesan error, atau null kalau berhasil.
+  static Future<String?> setUsername(String raw) async {
+    final n = raw.trim().toLowerCase().replaceAll('@', '');
+    if (!_un.hasMatch(n)) return 'Username 3-20 karakter: huruf kecil, angka, titik, atau garis bawah.';
+    try {
+      await _db.runTransaction((t) async {
+        final u = user(me), claim = _db.collection('usernames').doc(n);
+        final old = (await t.get(u)).data()?['username'] as String?;
+        if (old == n) return;
+        final c = await t.get(claim);
+        if (c.exists) throw 'dipakai';
+        if (old != null) t.delete(_db.collection('usernames').doc(old));
+        t.set(claim, {'uid': me});
+        t.set(u, {'username': n}, SetOptions(merge: true));
+      });
+    } catch (e) {
+      return e == 'dipakai' ? 'Username sudah dipakai.' : 'Gagal menyimpan: $e';
+    }
+    return null;
+  }
+
+  static Future<void> setVisibility(String v) =>
+      user(me).set({'visibility': v}, SetOptions(merge: true));
+
+  /// Boleh melihat submit [uid]? (publik / pengikut / privat)
+  static Future<bool> canSee(String uid) async {
+    if (uid == me) return true;
+    final v = (await user(uid).get()).data()?['visibility'] ?? 'public';
+    if (v == 'public') return true;
+    if (v == 'followers') return (await followRef(uid).get()).exists;
+    return false;
+  }
 }
