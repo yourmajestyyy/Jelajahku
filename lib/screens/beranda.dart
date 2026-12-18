@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -158,7 +159,7 @@ class HomeScreen extends StatelessWidget {
                   child: TabBar(
                     labelColor: cTeal,
                     indicatorColor: cTeal,
-                    tabs: const [Tab(text: 'Untuk Kamu'), Tab(text: 'Mengikuti'), Tab(text: 'Jurnal')],
+                    tabs: [Tab(child: Text('Untuk Kamu')), Tab(child: Text('Mengikuti')), Tab(child: Text('Jurnal'))],
                   ),
                 ),
                 IconButton(

@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../tr.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data.dart';
@@ -68,7 +69,11 @@ class FeedList extends StatefulWidget {
 
 class _FeedListState extends State<FeedList> {
   late Future<List<Post>> _f = Posts.load(following: widget.following);
-  void _reload() => setState(() => _f = Posts.load(following: widget.following));
+  void _reload() {
+    setState(() {
+      _f = Posts.load(following: widget.following);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Post>>(
