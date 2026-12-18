@@ -18,6 +18,7 @@ class _MapScreenState extends State<MapScreen> {
   final _mc = MapController();
   String? group, selId;
   bool _fitted = false;
+  bool _mine = true; // true = Submit Saya, false = peta saja
 
   @override
   void initState() {
@@ -111,7 +112,7 @@ class _MapScreenState extends State<MapScreen> {
         animation: appState,
         builder: (_, __) {
           final all = appState.mine;
-          final ps = _filtered();
+          final ps = _mine ? _filtered() : <Place>[];
           Place? sel;
           for (final p in ps) {
             if (p.id == selId) sel = p;
@@ -162,6 +163,19 @@ class _MapScreenState extends State<MapScreen> {
                   child: Column(children: [
                     const BrandBar('Peta Saya'),
                     Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: true, label: Text('Submit Saya'), icon: Icon(Icons.bookmark_added)),
+                          ButtonSegment(value: false, label: Text('Peta'), icon: Icon(Icons.map_outlined)),
+                        ],
+                        selected: {_mine},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (v) => setState(() => _mine = v.first),
+                      ),
+                    ),
+                    if (_mine) ...[
+                    Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Panel(
                         padding: const EdgeInsets.all(12),
@@ -201,6 +215,7 @@ class _MapScreenState extends State<MapScreen> {
                         ],
                       ),
                     ),
+                    ],
                     Padding(
                       padding: EdgeInsets.only(top: 4, left: 18),
                       child: Align(
@@ -222,7 +237,7 @@ class _MapScreenState extends State<MapScreen> {
                 _ctl(Icons.remove, () => _zoom(-1)),
               ]),
             ),
-            if (ps.isEmpty)
+            if (_mine && ps.isEmpty)
               Center(
                 child: Panel(
                   padding: EdgeInsets.all(20),

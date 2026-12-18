@@ -93,10 +93,10 @@ ButtonStyle tealStyle({double h = 52}) => FilledButton.styleFrom(
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
     );
 
-ButtonStyle ghostStyle({Color color = Colors.white, double h = 52}) => OutlinedButton.styleFrom(
-      foregroundColor: color,
+ButtonStyle ghostStyle({Color? color, double h = 52}) => OutlinedButton.styleFrom(
+      foregroundColor: color ?? cText,
       backgroundColor: cCard,
-      side: BorderSide(color: color == Colors.white ? cBorder : color.withAlpha(150)),
+      side: BorderSide(color: color == null ? cBorder : color.withAlpha(150)),
       minimumSize: Size.fromHeight(h),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
