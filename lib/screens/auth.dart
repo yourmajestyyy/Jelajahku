@@ -66,7 +66,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (!_authReady || _seen == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: cTealLight)));
+      return Scaffold(body: Center(child: CircularProgressIndicator(color: cTealLight)));
     }
     if (_seen == false) return OnboardingScreen(onDone: _finishOnboarding);
     return _user == null ? const LoginScreen() : const Shell();
@@ -125,7 +125,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     color: cTeal.withAlpha(50),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.explore, color: cTealLight),
+                  child: Icon(Icons.explore, color: cTealLight),
                 ),
                 const SizedBox(width: 10),
                 const Text('Jelajahku', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -173,7 +173,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(height: 10),
                           Text(s.desc,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 15, color: cMuted, height: 1.5)),
+                              style: TextStyle(fontSize: 15, color: cMuted, height: 1.5)),
                         ]),
                       ),
                     ),
@@ -290,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -313,13 +313,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: Border.all(color: cTeal.withAlpha(120), width: 2),
                       boxShadow: [BoxShadow(color: cTeal.withAlpha(70), blurRadius: 40, spreadRadius: 2)],
                     ),
-                    child: const Icon(Icons.location_on, size: 54, color: cTealLight),
+                    child: Icon(Icons.location_on, size: 54, color: cTealLight),
                   ),
                   const SizedBox(height: 22),
                   const Text('JELAJAHKU',
                       style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 6)),
                   const SizedBox(height: 8),
-                  const Text.rich(TextSpan(children: [
+                  Text.rich(TextSpan(children: [
                     TextSpan(text: 'Jelajahi • Tandai • ', style: TextStyle(color: cMuted, fontSize: 15)),
                     TextSpan(text: 'Raih', style: TextStyle(color: cTealLight, fontSize: 15, fontWeight: FontWeight.w700)),
                   ])),
@@ -331,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
                       Text(_register ? 'Mulai kumpulkan achievement-mu' : 'Lanjutkan petualanganmu',
-                          style: const TextStyle(color: cMuted)),
+                          style: TextStyle(color: cMuted)),
                       const SizedBox(height: 20),
                       if (_register) ...[
                         TextField(
@@ -387,14 +387,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   }),
                           child: Text(
                             _register ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar',
-                            style: const TextStyle(color: cTealLight, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: cTealLight, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
                     ]),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Setiap tempat dibuktikan dengan foto kamera dan lokasi GPS.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: cMuted),

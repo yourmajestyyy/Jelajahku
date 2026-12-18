@@ -42,12 +42,12 @@ class HomeScreen extends StatelessWidget {
                     Panel(
                       padding: const EdgeInsets.all(28),
                       child: Column(children: [
-                        const Icon(Icons.add_location_alt_outlined, size: 52, color: cMuted),
+                        Icon(Icons.add_location_alt_outlined, size: 52, color: cMuted),
                         const SizedBox(height: 12),
                         const Text('Jurnalmu masih kosong',
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
-                        const Text('Tandai tempat pertamamu dengan foto dan lokasi GPS.',
+                        Text('Tandai tempat pertamamu dengan foto dan lokasi GPS.',
                             textAlign: TextAlign.center, style: TextStyle(color: cMuted)),
                         const SizedBox(height: 18),
                         FilledButton(
@@ -119,20 +119,20 @@ class JournalCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   Text('${timeAgo(p.date)} · ${fmtDate(p.date)} ${fmtTime(p.date)}',
-                      style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                      style: TextStyle(fontSize: 12.5, color: cMuted)),
                 ]),
               ),
             ]),
             Padding(
               padding: const EdgeInsets.all(14),
               child: Row(children: [
-                const Icon(Icons.location_on, size: 16, color: cTealLight),
+                Icon(Icons.location_on, size: 16, color: cTealLight),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(coordText(p.pos.latitude, p.pos.longitude),
-                      style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                      style: TextStyle(fontSize: 12.5, color: cMuted)),
                 ),
-                const Icon(Icons.chevron_right, color: cMuted),
+                Icon(Icons.chevron_right, color: cMuted),
               ]),
             ),
           ]),

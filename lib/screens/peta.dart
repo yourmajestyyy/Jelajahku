@@ -174,7 +174,7 @@ class _MapScreenState extends State<MapScreen> {
                               color: cBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.bookmark_added, size: 20, color: cTealLight),
+                            child: Icon(Icons.bookmark_added, size: 20, color: cTealLight),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -201,7 +201,7 @@ class _MapScreenState extends State<MapScreen> {
                         ],
                       ),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 4, left: 18),
                       child: Align(
                         alignment: Alignment.centerLeft,
@@ -223,7 +223,7 @@ class _MapScreenState extends State<MapScreen> {
               ]),
             ),
             if (ps.isEmpty)
-              const Center(
+              Center(
                 child: Panel(
                   padding: EdgeInsets.all(20),
                   child: Text('Belum ada tempat di sini.\nTandai lewat tombol tambah di tengah.',
@@ -265,7 +265,7 @@ class _SelectedCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
         Text(coordText(p.pos.latitude, p.pos.longitude),
-            style: const TextStyle(fontSize: 12.5, color: cMuted)),
+            style: TextStyle(fontSize: 12.5, color: cMuted)),
         const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(12),

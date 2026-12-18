@@ -73,7 +73,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   );
                 }
                 if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator(color: cTealLight));
+                  return Center(child: CircularProgressIndicator(color: cTealLight));
                 }
                 final q = _q.text.trim().toLowerCase();
                 final items = snap.data!.where((p) {
@@ -116,7 +116,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 18),
                   if (items.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(32),
                       child: Center(
                         child: Text('Belum ada tempat yang cocok.', style: TextStyle(color: cMuted)),
@@ -173,7 +173,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 children: [
                                   Text('@$n', style: const TextStyle(fontWeight: FontWeight.w800)),
                                   Text('${e.value} Tempat Baru',
-                                      style: const TextStyle(fontSize: 12, color: cTealLight)),
+                                      style: TextStyle(fontSize: 12, color: cTealLight)),
                                 ],
                               ),
                               const SizedBox(width: 6),
@@ -255,7 +255,7 @@ class _Hero extends StatelessWidget {
                     child: Text('@${p.userName} · ${timeAgo(p.date)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                        style: TextStyle(fontSize: 12.5, color: cMuted)),
                   ),
                 ]),
                 const SizedBox(height: 4),
@@ -306,14 +306,14 @@ class _Row extends StatelessWidget {
               Text('@${p.userName} · ${fmtDate(p.date)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: cMuted)),
+                  style: TextStyle(fontSize: 12, color: cMuted)),
             ]),
           ),
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: cBg),
-            child: const Icon(Icons.chevron_right, color: cMuted),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: cBg),
+            child: Icon(Icons.chevron_right, color: cMuted),
           ),
         ]),
       );
