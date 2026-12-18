@@ -1,24 +1,81 @@
-# Jelajahku v0.3 (desain Stitch)
+# 🧭 Jelajahku
 
-Tema gelap navy + teal, 5 tab (Peta, Jelajah, Tambah, Beranda, Profil), achievement 5 tier
-(Perunggu, Perak, Emas, Platinum, Berlian), XP & level, foto terverifikasi GPS.
+Aplikasi untuk mencatat dan membagikan tempat yang sudah kamu jelajahi. Setiap tempat dibuktikan lewat **foto kamera + GPS**, lalu kamu dapat **XP, level, dan achievement**.
 
-## Cara pasang update
-1. Salin isi zip ke folder project. **JANGAN menimpa `lib/firebase_options.dart`** (file ini tidak ada di zip, jadi aman).
-2. Hapus file lama yang sudah tidak dipakai di `lib/screens/`: `home.dart`, `map_screen.dart`, `add_place.dart`, `achievements.dart`, `profile.dart`.
-3. `flutter pub get` lalu `flutter run -d windows`.
+> Versi saat ini: **v0.3** (desain Stitch) · Flutter + Firebase
 
-## Alur utama
-- Onboarding 3 slide (sekali), login/daftar (Firebase Auth).
-- Tambah Tempat: ambil foto (kamera + GPS wajib) -> isi nama, kategori (29 pilihan), catatan -> simpan.
-  Watermark (nama, kategori, koordinat, akurasi, jam) dibakar ke foto saat disimpan.
-- Peta Saya (peta gelap), Jelajah (komunitas), Beranda (jurnal + level), Profil (koleksi achievement).
-- Achievement terbuka -> layar perayaan; tiap achievement punya halaman detail & timeline tier.
+<!-- TODO: ganti dengan screenshot/GIF asli -->
+<!-- ![Demo](docs/demo.gif) -->
 
-## Anti-bohong
-Foto hanya dari kamera, lokasi otomatis dari GPS (tidak bisa diketik/dipilih), lokasi palsu & akurasi > 150 m ditolak,
-waktu simpan dari server Firestore. Di Windows/Chrome kamera tidak ada: mode debug memakai galeri dan ditandai "Mode Uji".
+## ✨ Fitur
 
-## Catatan
-- Peta memakai tile CARTO dark (basemap OpenStreetMap), tanpa API key. Untuk produksi pakai penyedia tile sendiri.
+- 🗺️ **Peta Saya**: semua tempat yang pernah kamu kunjungi di peta gelap
+- 🔍 **Jelajah**: lihat tempat dari komunitas
+- 📸 **Tambah Tempat**: foto kamera + GPS wajib, watermark (nama, kategori, koordinat, akurasi, jam) otomatis dibakar ke foto
+- 🏠 **Beranda**: jurnal perjalanan + level
+- 🏆 **Achievement 5 tier**: Perunggu, Perak, Emas, Platinum, Berlian
+- 🛡️ **Anti-bohong**: foto hanya dari kamera, lokasi palsu & akurasi > 150 m ditolak, waktu simpan dari server
+
+## 🧰 Tech Stack
+
+| Bagian | Teknologi |
+|---|---|
+| Framework | Flutter (Dart) |
+| Auth & Database | Firebase Auth, Cloud Firestore |
+| Peta | Tile CARTO dark (basemap OpenStreetMap) |
+
+## 🚀 Cara Menjalankan
+
+1. Pasang [Flutter SDK](https://docs.flutter.dev/get-started/install).
+2. Clone repo:
+   ```bash
+   git clone https://github.com/yourmajestyyy/Jelajahku.git
+   cd Jelajahku
+   flutter pub get
+   ```
+3. Buat project di [Firebase Console](https://console.firebase.google.com), aktifkan **Authentication (Email/Password)** dan **Cloud Firestore**.
+4. Generate konfigurasi Firebase:
+   ```bash
+   dart pub global activate flutterfire_cli
+   flutterfire configure
+   ```
+   Perintah ini membuat `lib/firebase_options.dart` (file ini sengaja tidak ikut di repo).
+   Contoh bentuknya ada di `lib/firebase_options.dart.example`.
+5. Deploy aturan Firestore:
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+6. Jalankan:
+   ```bash
+   flutter run
+   ```
+
+> 💡 Di Windows/Chrome kamera tidak tersedia. Mode debug memakai galeri dan ditandai **"Mode Uji"**.
+
+## 🗂️ Struktur Folder
+
+```
+lib/          kode utama aplikasi
+android/ ios/ web/ windows/ macos/ linux/   platform target
+firestore.rules   aturan keamanan database
+firebase.json     konfigurasi Firebase
+```
+
+## 🛣️ Roadmap
+
+- [x] v0.3: desain baru, achievement, anti-bohong
+- [ ] Penguatan keamanan (Firestore rules + App Check)
+- [ ] Fitur sosial (like, komentar, follow)
+- [ ] Streak, leaderboard, statistik, kartu share
+- [ ] Mode offline + rilis APK
+
+Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+
+## 📝 Catatan
+
+- Tile CARTO cocok untuk pengembangan. Untuk produksi, pakai penyedia tile sendiri.
 - Kategori lama (Kuliner, Kota, Budaya) otomatis dipetakan ke kategori baru.
+
+## 📄 Lisensi
+
+Belum ditentukan. Tambahkan file `LICENSE` (misalnya MIT) sebelum dibuka untuk kontribusi.
