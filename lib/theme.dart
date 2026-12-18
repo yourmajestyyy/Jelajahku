@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'tr.dart' show tr;
 
 /// true = mode gelap, false = mode terang (gaya Strava).
 final ValueNotifier<bool> isDark = ValueNotifier(true);
@@ -70,7 +71,7 @@ InputDecoration inset(String hint, {IconData? icon, Widget? suffix}) {
         borderSide: BorderSide(color: c, width: w),
       );
   return InputDecoration(
-    hintText: hint,
+    hintText: tr(hint),
     hintStyle: TextStyle(color: cMuted),
     prefixIcon: icon == null ? null : Icon(icon, color: cMuted),
     suffixIcon: suffix,
