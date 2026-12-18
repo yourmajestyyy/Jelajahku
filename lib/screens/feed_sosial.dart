@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart' hide Text;
-import '../tr.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../comments.dart';
 import '../data.dart';
 import '../social.dart';
 import '../theme.dart';
@@ -131,7 +131,10 @@ class PostView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final likes = FirebaseFirestore.instance.collection('posts/${p.id}/likes');
+    // FIX: saat pratinjau id post kosong (''), jadi jangan bikin path 'posts//likes'.
+    final likes = preview
+        ? null
+        : FirebaseFirestore.instance.collection('posts').doc(p.id).collection('likes');
     return ColoredBox(
       color: Colors.black,
       child: Stack(children: [
@@ -147,9 +150,9 @@ class PostView extends StatelessWidget {
           Positioned(
             right: 8,
             bottom: 90,
-            child: Column(children: [
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               StreamBuilder<QuerySnapshot>(
-                stream: likes.snapshots(),
+                stream: likes!.snapshots(),
                 builder: (_, s) {
                   final docs = s.data?.docs ?? [];
                   final liked = docs.any((d) => d.id == Social.me);
@@ -158,6 +161,8 @@ class PostView extends StatelessWidget {
                       color: liked ? cTeal : Colors.white);
                 },
               ),
+              _act(Icons.chat_bubble_outline, 'Komentar',
+                  () => showComments(context, postId: p.id, postOwner: p.uid)),
               StreamBuilder<bool>(
                 stream: Social.exists(Social.savedRef(p.id)),
                 builder: (_, s) => _act(s.data == true ? Icons.bookmark : Icons.bookmark_border, 'Simpan',
@@ -168,6 +173,9 @@ class PostView extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: '${p.caption}\n(dari ${p.userName} di Jelajahku)'));
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Teks postingan disalin')));
               }),
+              if (p.uid != Social.me)
+                _act(Icons.flag_outlined, 'Lapor',
+                    () => askReport(context, type: 'post', targetId: p.id, targetOwner: p.uid)),
               if (p.uid == Social.me)
                 _act(Icons.delete_outline, 'Hapus', () async {
                   await Posts.col.doc(p.id).delete();
@@ -299,11 +307,12 @@ class _NewPostScreenState extends State<NewPostScreen> {
           TextField(controller: _cap, maxLines: 4, maxLength: 500, decoration: inset('Tulis caption, tambahkan #hashtag')),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             value: _place,
             decoration: inset('Lokasi', icon: Icons.place_outlined),
             items: [
               const DropdownMenuItem(value: null, child: Text('Tanpa lokasi')),
-              for (final n in appState.mine.map((e) => e.name).toSet()) DropdownMenuItem(value: n, child: Text(n)),
+              for (final n in appState.mine.map((e) => e.name).toSet()) DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => setState(() => _place = v),
           ),
