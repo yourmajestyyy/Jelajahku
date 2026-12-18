@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../data.dart';
 import '../repo.dart';
 import '../theme.dart';
+import 'public_profile.dart';
 import '../widgets.dart';
 
 class DetailTempatScreen extends StatelessWidget {
@@ -110,7 +111,10 @@ class DetailTempatScreen extends StatelessWidget {
                   Expanded(child: Text(coord, style: TextStyle(color: cMuted, fontSize: 14))),
                 ]),
                 const SizedBox(height: 4),
-                Text('oleh @${place.userName}', style: TextStyle(color: cMuted, fontSize: 12.5)),
+                GestureDetector(
+  onTap: () => openProfile(context, place.uid, place.userName),
+  child: Text('oleh @${place.userName}', style: TextStyle(color: cTealLight, fontSize: 12.5)),
+),
                 const SizedBox(height: 16),
                 if (place.note.isNotEmpty) ...[
                   Panel(

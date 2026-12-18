@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../data.dart';
 import '../theme.dart';
+import 'public_profile.dart';
 import '../widgets.dart';
 import 'achievement_detail.dart';
 
@@ -180,8 +181,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ],
               const SizedBox(height: 20),
+              FilledButton.icon(
+                style: tealStyle(),
+                onPressed: () => openProfile(context, appState.user!.uid, appState.userName),
+                icon: const Icon(Icons.person_outline, size: 20),
+                label: const Text('Profil publik, username, dan privasi'),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
-                style: ghostStyle(color: cDanger),
+              style: ghostStyle(color: cDanger),
                 onPressed: _logout,
                 icon: const Icon(Icons.logout, size: 20),
                 label: const Text('Keluar'),
