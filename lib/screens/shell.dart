@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import '../theme.dart';
-import 'home.dart';
-import 'map_screen.dart';
-import 'add_place.dart';
-import 'feed.dart';
+﻿import 'package:flutter/material.dart';
 import '../social.dart';
-import 'profile.dart';
+import '../theme.dart';
+import 'beranda.dart';
+import 'jelajah.dart';
+import 'peta.dart';
+import 'profil.dart';
+import 'tambah.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -15,8 +15,8 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _i = 0;
-  static const _pages = [HomeScreen(), FeedScreen(), MapScreen(), ProfileScreen()];
+  int _i = 2;
+  static const _pages = [MapScreen(), ExploreScreen(), HomeScreen(), ProfileScreen()];
 
   @override
   void initState() {
@@ -24,15 +24,16 @@ class _ShellState extends State<Shell> {
     Social.ensureProfile();
   }
 
-  Widget _nav(int idx, IconData icon, String label) {
-    final on = _i == idx;
-    final color = on ? kOrange : Colors.black45;
+  Widget _nav(int idx, IconData off, IconData on, String label) {
+    final sel = _i == idx;
+    final color = sel ? cTealLight : cMuted;
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _i = idx),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, color: color),
-          Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+          Icon(sel ? on : off, color: color),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
         ]),
       ),
     );
@@ -43,29 +44,41 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       body: IndexedStack(index: _i, children: _pages),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: kOrange,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const AddPlaceScreen()),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: cTeal.withAlpha(110), blurRadius: 22)],
         ),
-        child: const Icon(Icons.add_a_photo, size: 26),
+        child: FloatingActionButton(
+          elevation: 0,
+          backgroundColor: cTeal,
+          foregroundColor: Colors.white,
+          shape: const CircleBorder(),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPlaceScreen())),
+          child: const Icon(Icons.add_location_alt, size: 28),
+        ),
       ),
       bottomNavigationBar: BottomAppBar(
-        color: Colors.white,
+        color: cCard,
         surfaceTintColor: Colors.transparent,
         shape: const CircularNotchedRectangle(),
         notchMargin: 6,
         padding: EdgeInsets.zero,
-        height: 64,
+        height: 68,
         child: Row(children: [
-          _nav(0, Icons.home_filled, 'Beranda'),
-          _nav(1, Icons.explore_outlined, 'Jelajah'),
-          const SizedBox(width: 64),
-          _nav(2, Icons.map_outlined, 'Peta'),
-          _nav(3, Icons.person_outline, 'Profil'),
+          _nav(0, Icons.map_outlined, Icons.map, 'Peta'),
+          _nav(1, Icons.explore_outlined, Icons.explore, 'Jelajah'),
+          const Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text('Tambah', style: TextStyle(fontSize: 11, color: cTealLight, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+          _nav(2, Icons.menu_book_outlined, Icons.menu_book, 'Beranda'),
+          _nav(3, Icons.workspace_premium_outlined, Icons.workspace_premium, 'Profil'),
         ]),
       ),
     );

@@ -1,33 +1,98 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-const kOrange = Color(0xFFFC4C02);
-const kOrangeDark = Color(0xFFD93A00);
-const kInk = Color(0xFF242428);
-const kBg = Color(0xFFF4F4F6);
+const cBg = Color(0xFF0A1226);
+const cCard = Color(0xFF111B33);
+const cBorder = Color(0xFF1E2B4D);
+const cMuted = Color(0xFF94A3B8);
+const cTeal = Color(0xFF1BA6A0);
+const cTealLight = Color(0xFF61D9D2);
+const cGreen = Color(0xFF7BC043);
+const cOrange = Color(0xFFF28C28);
+const cPurple = Color(0xFF6C4FD0);
+const cDanger = Color(0xFFFF6B6B);
+
+const tierNames = ['Perunggu', 'Perak', 'Emas', 'Platinum', 'Berlian'];
+const tierColors = [
+  Color(0xFFCD7F32),
+  Color(0xFFE2E8F0),
+  Color(0xFFF59E0B),
+  Color(0xFF38BDF8),
+  Color(0xFFC084FC),
+];
+const tierXp = [50, 100, 150, 250, 500];
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: kOrange,
-    primary: kOrange,
-    brightness: Brightness.light,
-  );
-  return ThemeData(
+  final base = ThemeData(
+    brightness: Brightness.dark,
     useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: kBg,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: kInk,
-      elevation: 0,
-      scrolledUnderElevation: 0.5,
-      surfaceTintColor: Colors.transparent,
-      centerTitle: false,
-      titleTextStyle: TextStyle(
-        color: kInk,
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.5,
-      ),
+    scaffoldBackgroundColor: cBg,
+    colorScheme: const ColorScheme.dark(
+      primary: cTeal,
+      onPrimary: Colors.white,
+      secondary: cGreen,
+      surface: cCard,
+      error: cDanger,
     ),
   );
+  return base.copyWith(
+    textTheme: GoogleFonts.interTextTheme(base.textTheme),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: cBg,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: true,
+      titleTextStyle: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: cCard,
+      contentTextStyle: const TextStyle(color: Colors.white),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: cBorder),
+      ),
+    ),
+    dividerColor: cBorder,
+  );
 }
+
+InputDecoration inset(String hint, {IconData? icon, Widget? suffix}) {
+  OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c, width: w),
+      );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: cMuted),
+    prefixIcon: icon == null ? null : Icon(icon, color: cMuted),
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: cBg,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    border: b(cBorder),
+    enabledBorder: b(cBorder),
+    focusedBorder: b(cTeal, 1.5),
+  );
+}
+
+ButtonStyle tealStyle({double h = 52}) => FilledButton.styleFrom(
+      backgroundColor: cTeal,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: cTeal.withAlpha(70),
+      disabledForegroundColor: Colors.white54,
+      minimumSize: Size.fromHeight(h),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+
+ButtonStyle ghostStyle({Color color = Colors.white, double h = 52}) => OutlinedButton.styleFrom(
+      foregroundColor: color,
+      backgroundColor: cCard,
+      side: BorderSide(color: color == Colors.white ? cBorder : color.withAlpha(150)),
+      minimumSize: Size.fromHeight(h),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );

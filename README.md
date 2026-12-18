@@ -1,25 +1,24 @@
-# Jelajahku v0.2
+# Jelajahku v0.3 (desain Stitch)
 
-Login (Firebase Auth) + submit tempat dengan foto kamera ber-watermark + GPS wajib aktif.
+Tema gelap navy + teal, 5 tab (Peta, Jelajah, Tambah, Beranda, Profil), achievement 5 tier
+(Perunggu, Perak, Emas, Platinum, Berlian), XP & level, foto terverifikasi GPS.
 
-## Database
-Firebase (Spark/gratis): Authentication (Email/Password) + Cloud Firestore.
-Foto disimpan sebagai base64 di dokumen Firestore (tanpa Firebase Storage), sudah diperkecil & dikompres (~100-200 KB).
+## Cara pasang update
+1. Salin isi zip ke folder project. **JANGAN menimpa `lib/firebase_options.dart`** (file ini tidak ada di zip, jadi aman).
+2. Hapus file lama yang sudah tidak dipakai di `lib/screens/`: `home.dart`, `map_screen.dart`, `add_place.dart`, `achievements.dart`, `profile.dart`.
+3. `flutter pub get` lalu `flutter run -d windows`.
 
-## Setup
-1. Firebase Console: buat project, aktifkan **Authentication > Email/Password** dan **Firestore Database**.
-2. Firestore > Rules: tempel isi `firestore.rules`, lalu Publish.
-3. Di folder project: `dart pub global activate flutterfire_cli`, lalu `flutterfire configure`
-   (pilih project + platform android/web/windows). Ini menimpa `lib/firebase_options.dart`.
-4. Android: di `android/app/build.gradle(.kts)` set `minSdk = 23`; di `AndroidManifest.xml` tambahkan
-   `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`.
-   iOS: isi `NSCameraUsageDescription` dan `NSLocationWhenInUseUsageDescription` di Info.plist.
-5. `flutter pub get` lalu `flutter run`.
+## Alur utama
+- Onboarding 3 slide (sekali), login/daftar (Firebase Auth).
+- Tambah Tempat: ambil foto (kamera + GPS wajib) -> isi nama, kategori (29 pilihan), catatan -> simpan.
+  Watermark (nama, kategori, koordinat, akurasi, jam) dibakar ke foto saat disimpan.
+- Peta Saya (peta gelap), Jelajah (komunitas), Beranda (jurnal + level), Profil (koleksi achievement).
+- Achievement terbuka -> layar perayaan; tiap achievement punya halaman detail & timeline tier.
 
-## Anti-bohong (cara kerjanya)
-- Foto hanya dari kamera (tanpa galeri) dan lokasi diambil otomatis dari GPS saat foto - tidak bisa dipilih manual.
-- GPS mati / izin ditolak = tidak bisa submit. Lokasi palsu (mock) di Android ditolak. Akurasi > 150 m ditolak.
-- Watermark (nama, tempat, koordinat, jam) dibakar ke foto. Nama/kategori dikunci setelah foto diambil.
-- Waktu simpan memakai waktu server Firestore. Rules membatasi tiap user hanya bisa menulis atas namanya.
-- Di Windows/Chrome kamera tidak tersedia: mode debug memakai galeri dan ditandai "Mode uji" (tidak terverifikasi).
-  Untuk verifikasi asli, jalankan di HP.
+## Anti-bohong
+Foto hanya dari kamera, lokasi otomatis dari GPS (tidak bisa diketik/dipilih), lokasi palsu & akurasi > 150 m ditolak,
+waktu simpan dari server Firestore. Di Windows/Chrome kamera tidak ada: mode debug memakai galeri dan ditandai "Mode Uji".
+
+## Catatan
+- Peta memakai tile CARTO dark (basemap OpenStreetMap), tanpa API key. Untuk produksi pakai penyedia tile sendiri.
+- Kategori lama (Kuliner, Kota, Budaya) otomatis dipetakan ke kategori baru.
