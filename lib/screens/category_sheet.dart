@@ -71,7 +71,7 @@ class _CategorySheetState extends State<_CategorySheet> {
             child: Text(g.name.toUpperCase(),
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
           ),
-          Text('${items.length} Pilihan', style: const TextStyle(fontSize: 12, color: cMuted)),
+          Text('${items.length} Pilihan', style: TextStyle(fontSize: 12, color: cMuted)),
         ]),
       ));
       groups.add(GridView.count(
@@ -93,7 +93,7 @@ class _CategorySheetState extends State<_CategorySheet> {
           Container(width: 40, height: 4, decoration: BoxDecoration(color: cBorder, borderRadius: BorderRadius.circular(4))),
           const SizedBox(height: 14),
           Row(children: [
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('JELAJAHKU BARU',
                     style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: cTealLight)),

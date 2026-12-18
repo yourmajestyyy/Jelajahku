@@ -62,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _badgeGrid(List<Place> ps, List<SpecialBadge> list) {
     if (list.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(24),
         child: Center(child: Text('Tidak ada lencana di sini.', style: TextStyle(color: cMuted))),
       );
@@ -126,7 +126,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Text('Koleksi Achievement',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 ),
-                IconButton(onPressed: _logout, icon: const Icon(Icons.logout, color: cMuted)),
+                IconButton(
+                  tooltip: 'Ganti tema',
+                  onPressed: () => isDark.value = !isDark.value,
+                  icon: Icon(isDark.value ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: cMuted),
+                ),
+                IconButton(onPressed: _logout, icon: Icon(Icons.logout, color: cMuted)),
               ]),
               const SizedBox(height: 8),
               Panel(
@@ -144,7 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(appState.email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                          style: TextStyle(fontSize: 12.5, color: cMuted)),
                     ]),
                   ),
                   Pill('${appState.streak} Hari', color: cOrange, icon: Icons.local_fire_department),
@@ -222,11 +227,11 @@ class _TierCard extends StatelessWidget {
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text('$n', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              Text('/ $target ${a.unit}', style: const TextStyle(fontSize: 11, color: cMuted)),
+              Text('/ $target ${a.unit}', style: TextStyle(fontSize: 11, color: cMuted)),
             ]),
           ]),
           const SizedBox(height: 10),
-          Text(a.desc, style: const TextStyle(fontSize: 13, color: cMuted)),
+          Text(a.desc, style: TextStyle(fontSize: 13, color: cMuted)),
           const SizedBox(height: 12),
           GradBar(n / target),
           const SizedBox(height: 14),

@@ -185,7 +185,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   }
 
   Widget _label(String t) => Text(t,
-      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: cMuted));
+      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: cMuted));
 
   Widget _photoCard() {
     if (_raw == null) {
@@ -201,18 +201,18 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
           ),
           child: Center(
             child: _busy
-                ? const CircularProgressIndicator(color: cTealLight)
+                ? CircularProgressIndicator(color: cTealLight)
                 : Column(mainAxisSize: MainAxisSize.min, children: [
                     Container(
                       width: 66,
                       height: 66,
                       decoration: BoxDecoration(shape: BoxShape.circle, color: cTeal.withAlpha(45)),
-                      child: const Icon(Icons.photo_camera, size: 30, color: cTealLight),
+                      child: Icon(Icons.photo_camera, size: 30, color: cTealLight),
                     ),
                     const SizedBox(height: 12),
                     const Text('Ambil Foto di Lokasi', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 28),
                       child: Text(
                         'Kamera langsung dengan GPS aktif. Lokasi tercatat otomatis dan tidak bisa diubah.',
@@ -278,13 +278,13 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: _pos == null
-                    ? const Text('Lokasi terisi otomatis dari GPS saat kamu mengambil foto.',
+                    ? Text('Lokasi terisi otomatis dari GPS saat kamu mengambil foto.',
                         style: TextStyle(fontSize: 12.5, color: cMuted))
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(coordText(_pos!.latitude, _pos!.longitude),
                             style: const TextStyle(fontWeight: FontWeight.w700)),
                         Text('Terdeteksi via GPS ±${_pos!.accuracy.round()} m',
-                            style: const TextStyle(fontSize: 12, color: cMuted)),
+                            style: TextStyle(fontSize: 12, color: cMuted)),
                       ]),
               ),
             ]),
@@ -332,7 +332,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                 borderRadius: BorderRadius.circular(99),
                 border: Border.all(color: cTealLight.withAlpha(150)),
               ),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.grid_view, size: 16, color: cTealLight),
                 SizedBox(width: 6),
                 Text('Semua Kategori',
@@ -371,16 +371,16 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
           width: 44,
           height: 44,
           decoration: BoxDecoration(color: cBg, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.calendar_today, size: 20, color: cTealLight),
+          child: Icon(Icons.calendar_today, size: 20, color: cTealLight),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Tanggal Kunjungan', style: TextStyle(fontSize: 12, color: cMuted)),
+            Text('Tanggal Kunjungan', style: TextStyle(fontSize: 12, color: cMuted)),
             Text('${fmtDate(d)}, ${fmtTime(d)}', style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
         ),
-        const Pill('Otomatis', color: cMuted),
+        Pill('Otomatis', color: cMuted),
       ]),
     );
   }
@@ -424,7 +424,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                       ? 'Menambah progres achievement-mu'
                       : 'Pencapaian ${un.first.a.title} Tier ${tierNames[un.first.tier]}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
-              const Text('Tersimpan segera setelah tempat dikirim',
+              Text('Tersimpan segera setelah tempat dikirim',
                   style: TextStyle(fontSize: 12, color: cMuted)),
             ]),
           ),
@@ -474,7 +474,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
               ? 'Watermark koordinat ditambahkan ke fotomu saat disimpan.'
               : 'Lengkapi dulu: ${missing.join(', ')}.',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: cMuted),
+          style: TextStyle(fontSize: 12, color: cMuted),
         ),
       ]),
     );

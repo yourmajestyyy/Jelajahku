@@ -64,7 +64,7 @@ class AchievementDetailScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(a.desc,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: cMuted, height: 1.4)),
+                    style: TextStyle(color: cMuted, height: 1.4)),
               ]),
             ),
             const SizedBox(height: 12),
@@ -92,7 +92,7 @@ class AchievementDetailScreen extends StatelessWidget {
                   hasNext
                       ? 'Tersisa ${target - n} ${a.unit} lagi untuk membuka lencana ${tierNames[t + 1].toLowerCase()}.'
                       : 'Tier tertinggi sudah tercapai. Kamu legenda!',
-                  style: const TextStyle(fontSize: 12.5, color: cMuted),
+                  style: TextStyle(fontSize: 12.5, color: cMuted),
                 ),
               ]),
             ),
@@ -104,7 +104,7 @@ class AchievementDetailScreen extends StatelessWidget {
                     child: Text('Tingkatan Tier', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   ),
                   Text('${t + 1} dari ${a.needs.length} Selesai',
-                      style: const TextStyle(fontSize: 12, color: cMuted)),
+                      style: TextStyle(fontSize: 12, color: cMuted)),
                 ]),
                 const SizedBox(height: 16),
                 for (var i = 0; i < a.needs.length; i++) _tierRow(i, n, t),
@@ -115,10 +115,10 @@ class AchievementDetailScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Tempat yang Dihitung', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text('${counted.length} penandaan', style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                Text('${counted.length} penandaan', style: TextStyle(fontSize: 12.5, color: cMuted)),
                 const SizedBox(height: 12),
                 if (counted.isEmpty)
-                  const Text('Belum ada tempat yang dihitung.', style: TextStyle(color: cMuted)),
+                  Text('Belum ada tempat yang dihitung.', style: TextStyle(color: cMuted)),
                 for (final p in counted.take(8))
                   Container(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -143,7 +143,7 @@ class AchievementDetailScreen extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.w700)),
                           Text('${p.category.name} • ${fmtDate(p.date)}',
-                              style: const TextStyle(fontSize: 12, color: cMuted)),
+                              style: TextStyle(fontSize: 12, color: cMuted)),
                         ]),
                       ),
                       const Icon(Icons.check_circle_outline, color: cGreen),
@@ -259,7 +259,7 @@ class AchievementUnlockedScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text('Selamat! Kamu sudah mencapai ${u.count} ${u.a.unit}.',
-                  textAlign: TextAlign.center, style: const TextStyle(color: cMuted, fontSize: 15)),
+                  textAlign: TextAlign.center, style: TextStyle(color: cMuted, fontSize: 15)),
               const SizedBox(height: 24),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -270,14 +270,14 @@ class AchievementUnlockedScreen extends StatelessWidget {
                       child: Text(hasNext ? 'Menuju Tier ${tierNames[u.tier + 1]}' : 'Tier Tertinggi!',
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     ),
-                    Text('${u.count} / $next', style: const TextStyle(fontWeight: FontWeight.w800, color: cTealLight)),
+                    Text('${u.count} / $next', style: TextStyle(fontWeight: FontWeight.w800, color: cTealLight)),
                   ]),
                   const SizedBox(height: 12),
                   GradBar(u.count / next, b: hasNext ? tierColors[u.tier + 1] : cGreen),
                   const SizedBox(height: 8),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text('Tier ${tierNames[u.tier]} (${u.a.needs[u.tier]})',
-                        style: const TextStyle(fontSize: 12, color: cMuted)),
+                        style: TextStyle(fontSize: 12, color: cMuted)),
                     if (hasNext)
                       Text('${next - u.count} lagi',
                           style: const TextStyle(fontSize: 12, color: cOrange, fontWeight: FontWeight.w700)),

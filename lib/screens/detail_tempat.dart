@@ -105,23 +105,23 @@ class DetailTempatScreen extends StatelessWidget {
                 Text(place.name, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 8),
                 Row(children: [
-                  const Icon(Icons.location_on, size: 18, color: cTealLight),
+                  Icon(Icons.location_on, size: 18, color: cTealLight),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(coord, style: const TextStyle(color: cMuted, fontSize: 14))),
+                  Expanded(child: Text(coord, style: TextStyle(color: cMuted, fontSize: 14))),
                 ]),
                 const SizedBox(height: 4),
-                Text('oleh @${place.userName}', style: const TextStyle(color: cMuted, fontSize: 12.5)),
+                Text('oleh @${place.userName}', style: TextStyle(color: cMuted, fontSize: 12.5)),
                 const SizedBox(height: 16),
                 if (place.note.isNotEmpty) ...[
                   Panel(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        const Icon(Icons.edit_note, color: cTealLight),
+                        Icon(Icons.edit_note, color: cTealLight),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text('Catatan Perjalanan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                         ),
-                        const Pill('Jurnal', color: cTealLight),
+                        Pill('Jurnal', color: cTealLight),
                       ]),
                       const SizedBox(height: 10),
                       Text('“${place.note}”', style: const TextStyle(fontSize: 15, height: 1.5)),
@@ -140,12 +140,12 @@ class DetailTempatScreen extends StatelessWidget {
                         child: Row(children: [
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('Koordinat Geografis', style: TextStyle(fontSize: 12, color: cMuted)),
+                              Text('Koordinat Geografis', style: TextStyle(fontSize: 12, color: cMuted)),
                               const SizedBox(height: 2),
                               Text(coord, style: const TextStyle(fontWeight: FontWeight.w700)),
                               if (place.accuracy > 0)
                                 Text('Akurasi GPS ±${place.accuracy.round()} m',
-                                    style: const TextStyle(fontSize: 12, color: cMuted)),
+                                    style: TextStyle(fontSize: 12, color: cMuted)),
                             ]),
                           ),
                           OutlinedButton.icon(
@@ -186,7 +186,7 @@ class DetailTempatScreen extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(a.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                           Text(t >= 0 ? 'Tier ${tierNames[t]} aktif' : 'Belum terbuka',
-                              style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                              style: TextStyle(fontSize: 12.5, color: cMuted)),
                         ]),
                       ),
                       const Pill('+50 XP', color: cOrange, icon: Icons.bolt),
@@ -194,7 +194,7 @@ class DetailTempatScreen extends StatelessWidget {
                     const SizedBox(height: 14),
                     Row(children: [
                       Text(hasNext ? 'Kemajuan menuju Tier ${tierNames[t + 1]}' : 'Tier tertinggi tercapai',
-                          style: const TextStyle(fontSize: 12.5, color: cMuted)),
+                          style: TextStyle(fontSize: 12.5, color: cMuted)),
                       const Spacer(),
                       Text('$n / $target', style: const TextStyle(fontWeight: FontWeight.w800)),
                     ]),
