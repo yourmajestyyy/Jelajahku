@@ -4,9 +4,10 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'detail_tempat.dart';
 import 'tambah.dart';
+import 'feed_sosial.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class JournalView extends StatelessWidget {
+  const JournalView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +15,6 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: Column(children: [
-          const BrandBar('Beranda'),
           Expanded(
             child: AnimatedBuilder(
               animation: appState,
@@ -140,4 +140,36 @@ class JournalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: Column(children: [
+              const BrandBar('Beranda'),
+              Row(children: [
+                Expanded(
+                  child: TabBar(
+                    labelColor: cTeal,
+                    indicatorColor: cTeal,
+                    tabs: const [Tab(text: 'Untuk Kamu'), Tab(text: 'Mengikuti'), Tab(text: 'Jurnal')],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Postingan baru',
+                  icon: Icon(Icons.add_box_outlined, color: cTeal),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPostScreen())),
+                ),
+              ]),
+              const Expanded(child: TabBarView(children: [FeedList(false), FeedList(true), JournalView()])),
+            ]),
+          ),
+        ),
+      );
 }
