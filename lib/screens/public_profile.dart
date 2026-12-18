@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../tr.dart';
 import '../data.dart';
 import '../repo.dart';
 import '../social.dart';

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
 import 'public_profile.dart';
@@ -187,6 +188,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.person_outline, size: 20),
                 label: const Text('Profil publik, username, dan privasi'),
               ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+  icon: const Icon(Icons.language, size: 20),
+  label: Text('${tr('Bahasa')}: ${langNames[lang.value]}'),
+  onPressed: () => showModalBottomSheet(
+    context: context,
+    builder: (c) => ListView(children: [
+      for (final e in langNames.entries)
+        ListTile(
+          title: Text(e.value),
+          trailing: e.key == lang.value ? Icon(Icons.check, color: cTeal) : null,
+          onTap: () {
+            lang.value = e.key;
+            Navigator.pop(c);
+          },
+        ),
+    ]),
+  ),
+),
               const SizedBox(height: 10),
               OutlinedButton.icon(
               style: ghostStyle(color: cDanger),

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
