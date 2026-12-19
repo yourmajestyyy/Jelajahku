@@ -64,9 +64,10 @@ firebase.json     konfigurasi Firebase
 ## 🛣️ Roadmap
 
 - [x] v0.3: desain baru, achievement, anti-bohong
-- [ ] Penguatan keamanan (Firestore rules + App Check)
-- [ ] Fitur sosial (like, komentar, follow)
-- [ ] Streak, leaderboard, statistik, kartu share
+- [x] Penguatan keamanan (Firestore rules; App Check menyusul)
+- [x] Fitur sosial (like, komentar, follow, lapor konten, chat pribadi)
+- [x] Statistik pribadi dan leaderboard
+- [ ] Kartu share berupa gambar
 - [ ] Mode offline + rilis APK
 
 Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).

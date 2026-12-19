@@ -5,6 +5,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/).
 ## [Unreleased]
 ### Ditambahkan
 - README baru, CHANGELOG, CI GitHub Actions, contoh `firebase_options.dart`.
+- Komentar di postingan dan fitur lapor konten.
+- Chat pribadi antar pengguna (daftar pesan + layar chat).
+- Halaman Statistik Saya dan Peringkat Penjelajah (leaderboard).
+### Diubah
+- Aturan Firestore diperketat: validasi tempat (koordinat, akurasi, kategori), postingan, like, follow, chat.
+- Perbaikan error `collection path must not contain "//"` pada pratinjau postingan.
 
 ## [0.3.0]
 ### Ditambahkan
