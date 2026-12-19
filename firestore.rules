@@ -110,7 +110,14 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();
       allow write: if isMe(uid)
-        && !request.resource.data.keys().hasAny(['xp', 'level'])
+        && request.resource.data.get('xp', 0) is int
+        && request.resource.data.get('xp', 0) >= 0
+        && request.resource.data.get('xp', 0) <= 1000000
+        && request.resource.data.get('level', 1) is int
+        && request.resource.data.get('level', 1) >= 1
+        && request.resource.data.get('placeCount', 0) is int
+        && request.resource.data.get('placeCount', 0) >= 0
+        && request.resource.data.get('placeCount', 0) <= 100000
         && request.resource.data.get('visibility', 'public') in ['public', 'followers', 'private']
         && request.resource.data.get('username', 'abc').matches('^[a-z0-9_.]{3,20}$');
       allow delete: if false;
