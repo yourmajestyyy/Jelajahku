@@ -79,7 +79,7 @@ class PublicProfile extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(name)),
         body: StreamBuilder<List<Place>>(
-          stream: Repo.mine(uid),
+          stream: Repo.publicOf(uid),
           builder: (context, s) {
             final posts = s.data ?? [];
             return CustomScrollView(slivers: [
