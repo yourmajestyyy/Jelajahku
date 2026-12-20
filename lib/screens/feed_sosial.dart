@@ -1,111 +1,367 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../chat.dart';
 import '../comments.dart';
 import '../data.dart';
+import '../posts.dart';
 import '../social.dart';
 import '../theme.dart';
-import '../widgets.dart';
+import '../tr.dart';
+import 'feed_common.dart';
+import 'post_detail.dart';
 import 'public_profile.dart';
 
-class Post {
-  final String id, uid, userName, caption;
-  final String? placeName;
-  final Uint8List? photo;
-  Post(this.id, this.uid, this.userName, this.caption, this.placeName, this.photo);
+export '../posts.dart';
 
-  factory Post.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
-    final m = d.data()!;
-    final ph = m['photo'] as String?;
-    return Post(d.id, (m['uid'] ?? '') as String, (m['userName'] ?? 'Penjelajah') as String,
-        (m['caption'] ?? '') as String, m['placeName'] as String?, ph == null ? null : base64Decode(ph));
+CollectionReference<Map<String, dynamic>> _likesOf(String postId) =>
+    FirebaseFirestore.instance.collection('posts').doc(postId).collection('likes');
+
+Future<void> _copyShare(BuildContext context, Post p) async {
+  await Clipboard.setData(ClipboardData(text: '${p.caption}\n(dari ${p.userName} di Jelajahku)'));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Teks postingan disalin')));
   }
 }
 
-class Posts {
-  static final col = FirebaseFirestore.instance.collection('posts');
-
-  static List<String> tags(String c) =>
-      RegExp(r'#([\p{L}0-9_]+)', unicode: true).allMatches(c).map((m) => m[1]!.toLowerCase()).toSet().toList();
-
-  static Future<void> add(String caption, Uint8List photo, String? placeName) => col.add({
-        'uid': Social.me,
-        'userName': appState.userName,
-        'caption': caption,
-        'hashtags': tags(caption),
-        'placeName': placeName,
-        'photo': base64Encode(photo),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-  static Future<List<Post>> load({required bool following}) async {
-    if (!following) {
-      final s = await col.orderBy('createdAt', descending: true).limit(30).get();
-      return s.docs.map(Post.fromDoc).toList();
-    }
-    final ids = (await Social.user(Social.me).collection('following').get()).docs.map((d) => d.id).toList();
-    final out = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-    for (var i = 0; i < ids.length; i += 30) {
-      out.addAll((await col.where('uid', whereIn: ids.skip(i).take(30).toList()).get()).docs);
-    }
-    out.sort((a, b) {
-      final x = a.data()['createdAt'], y = b.data()['createdAt'];
-      return (y is Timestamp ? y.millisecondsSinceEpoch : 0).compareTo(x is Timestamp ? x.millisecondsSinceEpoch : 0);
-    });
-    return out.map(Post.fromDoc).toList();
-  }
-}
-
-class FeedList extends StatefulWidget {
+// ============================================================ daftar kartu
+class FeedList extends StatelessWidget {
+  final Future<List<Post>> future;
   final bool following;
-  const FeedList(this.following, {super.key});
-
-  @override
-  State<FeedList> createState() => _FeedListState();
-}
-
-class _FeedListState extends State<FeedList> {
-  late Future<List<Post>> _f = Posts.load(following: widget.following);
-  void _reload() {
-    setState(() {
-      _f = Posts.load(following: widget.following);
-    });
-  }
+  final Future<void> Function() onRefresh;
+  const FeedList({super.key, required this.future, required this.following, required this.onRefresh});
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Post>>(
-        future: _f,
+        future: future,
         builder: (_, s) {
-          if (s.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator(color: cTeal));
-          final list = s.data ?? [];
+          if (s.connectionState != ConnectionState.done) {
+            return Center(child: CircularProgressIndicator(color: cBrandOrange));
+          }
+          final list = s.data ?? const <Post>[];
           if (list.isEmpty) {
             return Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(s.hasError
-                    ? 'Gagal memuat: ${s.error}'
-                    : widget.following
-                        ? 'Belum ada postingan. Ikuti penjelajah dari tab Untuk Kamu.'
-                        : 'Belum ada postingan. Jadilah yang pertama!'),
-                TextButton(onPressed: _reload, child: const Text('Muat ulang')),
-              ]),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  s.hasError
+                      ? m.Text('Gagal memuat: ${s.error}', textAlign: TextAlign.center, style: bodyFont(color: cDanger))
+                      : Text(
+                          following
+                              ? 'Belum ada postingan. Ikuti penjelajah dari tab Untuk Kamu.'
+                              : 'Belum ada postingan. Jadilah yang pertama!',
+                          textAlign: TextAlign.center,
+                          style: bodyFont(color: cMuted, lineHeight: 20),
+                        ),
+                  const SizedBox(height: 8),
+                  TextButton(onPressed: onRefresh, child: const Text('Muat ulang')),
+                ]),
+              ),
             );
           }
           return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: PageView.builder(
-              scrollDirection: Axis.vertical,
+            color: cBrandOrange,
+            onRefresh: onRefresh,
+            child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
               itemCount: list.length,
-              itemBuilder: (_, i) => PostView(list[i], onDeleted: _reload),
+              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              itemBuilder: (_, i) => PostCard(
+                list[i],
+                onOpenReel: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ReelsScreen(posts: list, start: i)),
+                  );
+                  // postingan mungkin dihapus di penampil Reels
+                  await onRefresh();
+                },
+                onChanged: onRefresh,
+              ),
             ),
           );
         },
       );
 }
+
+class PostCard extends StatefulWidget {
+  final Post p;
+  final VoidCallback onOpenReel;
+  final Future<void> Function() onChanged;
+  const PostCard(this.p, {super.key, required this.onOpenReel, required this.onChanged});
+
+  @override
+  State<PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<PostCard> {
+  late final double _aspect = photoAspect(widget.p.photo);
+  late Future<int> _commentCount = _countComments();
+
+  Future<int> _countComments() async {
+    try {
+      final s = await Comments.col(widget.p.id).count().get();
+      return s.count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> _openDetail() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(widget.p)));
+    if (mounted) setState(() => _commentCount = _countComments());
+  }
+
+  Widget _stat(Widget icon, String label, VoidCallback? onTap) => InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            icon,
+            if (label.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              m.Text(label, style: bodyFont(size: 12, weight: FontWeight.w600, color: cMuted, lineHeight: 16, letterSpacing: 0.2)),
+            ],
+          ]),
+        ),
+      );
+
+  Future<void> _menu(String choice) async {
+    final p = widget.p;
+    if (choice == 'delete') {
+      await Posts.col.doc(p.id).delete();
+      await widget.onChanged();
+    } else if (choice == 'report') {
+      await askReport(context, type: 'post', targetId: p.id, targetOwner: p.uid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.p;
+    final mine = p.uid == Social.me;
+    final hasPlace = p.placeName != null && p.placeName!.isNotEmpty;
+    final sub = hasPlace ? '${p.placeName} • ${agoShort(p.at)}' : agoShort(p.at);
+    final likes = _likesOf(p.id);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => openProfile(context, p.uid, p.userName),
+                child: Row(children: [
+                  InitialAvatar(p.userName),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      m.Text(p.userName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodyFont(size: 15, weight: FontWeight.w600, lineHeight: 20)),
+                      m.Text(sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodyFont(size: 12, color: cMuted, lineHeight: 16, letterSpacing: 0.1)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_horiz, color: cMuted),
+              color: cCard,
+              onSelected: _menu,
+              itemBuilder: (_) => [
+                if (mine) PopupMenuItem(value: 'delete', child: Text('Hapus', style: bodyFont(color: cDanger))),
+                if (!mine) PopupMenuItem(value: 'report', child: Text('Laporkan', style: bodyFont())),
+              ],
+            ),
+          ]),
+        ),
+        if (p.photo != null)
+          GestureDetector(
+            onTap: widget.onOpenReel,
+            child: AspectRatio(
+              aspectRatio: _aspect,
+              child: Stack(fit: StackFit.expand, children: [
+                Container(color: cBorder),
+                Image.memory(p.photo!, fit: BoxFit.cover, gaplessPlayback: true),
+                if (hasPlace)
+                  Positioned(
+                    left: 12,
+                    bottom: 12,
+                    right: 12,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: const Color(0xCC121212), borderRadius: BorderRadius.circular(99)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.place, size: 14, color: cBrandOrange),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: m.Text(p.placeName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: bodyFont(size: 12, weight: FontWeight.w600, color: Colors.white, lineHeight: 14, letterSpacing: 0.3)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (p.caption.isNotEmpty) ...[
+              GestureDetector(
+                onTap: _openDetail,
+                child: captionText(p.caption, bodyFont(lineHeight: 20), maxLines: 4),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Container(
+              padding: const EdgeInsets.only(top: 9),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: cBorder))),
+              child: Row(children: [
+                StreamBuilder<QuerySnapshot>(
+                  stream: likes.snapshots(),
+                  builder: (_, s) {
+                    final docs = s.data?.docs ?? const [];
+                    final liked = docs.any((d) => d.id == Social.me);
+                    return _stat(
+                      Icon(liked ? Icons.favorite : Icons.favorite_border, size: 20, color: liked ? cBrandOrange : cMuted),
+                      '${docs.length}',
+                      s.hasData ? () => Social.toggle(likes.doc(Social.me), liked) : null,
+                    );
+                  },
+                ),
+                const SizedBox(width: 16),
+                FutureBuilder<int>(
+                  future: _commentCount,
+                  builder: (_, s) => _stat(
+                    Icon(Icons.chat_bubble_outline, size: 20, color: cMuted),
+                    '${s.data ?? 0}',
+                    _openDetail,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                _stat(Icon(Icons.share_outlined, size: 20, color: cMuted), '', () => _copyShare(context, p)),
+                const Spacer(),
+                StreamBuilder<bool>(
+                  stream: Social.exists(Social.savedRef(p.id)),
+                  builder: (_, s) {
+                    final saved = s.data == true;
+                    return _stat(
+                      Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 20, color: saved ? cBrandOrange : cMuted),
+                      '',
+                      s.hasData ? () => Social.toggle(Social.savedRef(p.id), saved) : null,
+                    );
+                  },
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ================================================================== Reels
+/// Penampil layar penuh (geser vertikal) sesuai Figma "Home — Video Reels".
+class ReelsScreen extends StatefulWidget {
+  final List<Post> posts;
+  final int start;
+  const ReelsScreen({super.key, required this.posts, required this.start});
+
+  @override
+  State<ReelsScreen> createState() => _ReelsScreenState();
+}
+
+class _ReelsScreenState extends State<ReelsScreen> {
+  late final PageController _pc = PageController(initialPage: widget.start);
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  Widget _round(IconData icon, VoidCallback onTap) => Material(
+        color: const Color(0x99121212),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 20, color: Colors.white)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF121212),
+      body: Stack(children: [
+        PageView.builder(
+          controller: _pc,
+          scrollDirection: Axis.vertical,
+          itemCount: widget.posts.length,
+          itemBuilder: (_, i) => PostView(widget.posts[i], onDeleted: () => Navigator.of(context).maybePop()),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              _round(Icons.arrow_back, () => Navigator.of(context).maybePop()),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: const Color(0xB3121212), borderRadius: BorderRadius.circular(99)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Text('Mengikuti',
+                        style: bodyFont(weight: FontWeight.w600, color: kSoftGreyReels, lineHeight: 18, letterSpacing: 0.1)),
+                  ),
+                  const SizedBox(width: 16),
+                  Container(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: cBrandOrange, width: 2))),
+                    child: Text('Reels',
+                        style: bodyFont(weight: FontWeight.w600, color: Colors.white, lineHeight: 18, letterSpacing: 0.1)),
+                  ),
+                ]),
+              ),
+              _round(Icons.photo_camera_outlined, () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPostScreen()));
+              }),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+const kSoftGreyReels = Color(0xFFC7C6CA);
+const _railLabels = {'Bagikan', 'Komentar', 'Simpan', 'Lapor', 'Hapus'};
 
 class PostView extends StatelessWidget {
   final Post p;
@@ -113,109 +369,149 @@ class PostView extends StatelessWidget {
   final VoidCallback? onDeleted;
   const PostView(this.p, {super.key, this.preview = false, this.onDeleted});
 
-  Widget _act(IconData i, String label, VoidCallback? f, {Color color = Colors.white}) => Column(children: [
-        IconButton(onPressed: f, icon: Icon(i, color: color, size: 30)),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-      ]);
-
-  Widget _caption() {
-    final spans = <InlineSpan>[];
-    p.caption.splitMapJoin(RegExp(r'#[\p{L}0-9_]+', unicode: true), onMatch: (m) {
-      spans.add(TextSpan(text: m[0], style: TextStyle(color: cTealLight, fontWeight: FontWeight.w800)));
-      return '';
-    }, onNonMatch: (t) {
-      spans.add(TextSpan(text: t));
-      return '';
-    });
-    return Text.rich(TextSpan(children: spans), style: const TextStyle(color: Colors.white), maxLines: 4, overflow: TextOverflow.ellipsis);
-  }
+  Widget _act(Widget icon, String label, VoidCallback? f) => GestureDetector(
+        onTap: f,
+        behavior: HitTestBehavior.opaque,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          icon,
+          const SizedBox(height: 4),
+          _railLabels.contains(label)
+              ? Text(label, style: bodyFont(size: 12, weight: FontWeight.w600, color: Colors.white, lineHeight: 14, letterSpacing: 0.3))
+              : m.Text(label, style: bodyFont(size: 12, weight: FontWeight.w600, color: Colors.white, lineHeight: 14, letterSpacing: 0.3)),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    // FIX: saat pratinjau id post kosong (''), jadi jangan bikin path 'posts//likes'.
-    final likes = preview
-        ? null
-        : FirebaseFirestore.instance.collection('posts').doc(p.id).collection('likes');
+    // Saat pratinjau id post kosong (''), jadi jangan bikin path 'posts//likes'.
+    final likes = preview ? null : _likesOf(p.id);
+    final hasPlace = p.placeName != null && p.placeName!.isNotEmpty;
     return ColoredBox(
-      color: Colors.black,
+      color: const Color(0xFF121212),
       child: Stack(children: [
-        Positioned.fill(child: p.photo == null ? const SizedBox() : Image.memory(p.photo!, fit: BoxFit.contain)),
+        Positioned.fill(
+          child: p.photo == null
+              ? const SizedBox()
+              : Image.memory(p.photo!, fit: BoxFit.cover, gaplessPlayback: true),
+        ),
         const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87]),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x99121212), Color(0x00121212), Color(0xE6121212)],
+                stops: [0, 0.5, 1],
+              ),
             ),
           ),
         ),
-        if (!preview)
-          Positioned(
-            right: 8,
-            bottom: 90,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              StreamBuilder<QuerySnapshot>(
-                stream: likes!.snapshots(),
-                builder: (_, s) {
-                  final docs = s.data?.docs ?? [];
-                  final liked = docs.any((d) => d.id == Social.me);
-                  return _act(liked ? Icons.favorite : Icons.favorite_border, '${docs.length}',
-                      s.hasData ? () => Social.toggle(likes.doc(Social.me), liked) : null,
-                      color: liked ? cTeal : Colors.white);
-                },
-              ),
-              _act(Icons.chat_bubble_outline, 'Komentar',
-                  () => showComments(context, postId: p.id, postOwner: p.uid)),
-              StreamBuilder<bool>(
-                stream: Social.exists(Social.savedRef(p.id)),
-                builder: (_, s) => _act(s.data == true ? Icons.bookmark : Icons.bookmark_border, 'Simpan',
-                    s.hasData ? () => Social.toggle(Social.savedRef(p.id), s.data!) : null,
-                    color: s.data == true ? cTeal : Colors.white),
-              ),
-              _act(Icons.ios_share, 'Bagikan', () async {
-                await Clipboard.setData(ClipboardData(text: '${p.caption}\n(dari ${p.userName} di Jelajahku)'));
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Teks postingan disalin')));
-              }),
-              if (p.uid != Social.me)
-                _act(Icons.flag_outlined, 'Lapor',
-                    () => askReport(context, type: 'post', targetId: p.id, targetOwner: p.uid)),
-              if (p.uid == Social.me)
-                _act(Icons.delete_outline, 'Hapus', () async {
-                  await Posts.col.doc(p.id).delete();
-                  onDeleted?.call();
-                }),
-            ]),
-          ),
         Positioned(
           left: 16,
-          right: 80,
+          right: 16,
           bottom: 24,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Flexible(child: GestureDetector(
-                onTap: preview ? null : () => openProfile(context, p.uid, p.userName),
-                child: Text('@${p.userName}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16), overflow: TextOverflow.ellipsis),
-              )),
-              const SizedBox(width: 8),
-              if (!preview && p.uid != Social.me) ...[
-                FollowButton(p.uid),
-                IconButton(
-                  tooltip: 'Kirim pesan',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => openChat(context, p.uid, p.userName),
-                  icon: const Icon(Icons.mail_outline, color: Colors.white, size: 22),
-                ),
+          child: SafeArea(
+            top: false,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: preview ? null : () => openProfile(context, p.uid, p.userName),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          InitialAvatar(p.userName, size: 36, ring: true),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: m.Text('@${p.userName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: bodyFont(size: 15, weight: FontWeight.w600, color: Colors.white, lineHeight: 20)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    if (!preview && p.uid != Social.me) ...[
+                      const SizedBox(width: 8),
+                      FollowButton(p.uid),
+                      IconButton(
+                        tooltip: 'Kirim pesan',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => openChat(context, p.uid, p.userName),
+                        icon: const Icon(Icons.mail_outline, color: Colors.white, size: 22),
+                      ),
+                    ],
+                  ]),
+                  if (hasPlace) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: const Color(0xBF121212), borderRadius: BorderRadius.circular(99)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.place, size: 14, color: cBrandOrange),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: m.Text(p.placeName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: bodyFont(size: 12, weight: FontWeight.w600, color: Colors.white, lineHeight: 14, letterSpacing: 0.3)),
+                        ),
+                      ]),
+                    ),
+                  ],
+                  if (p.caption.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    captionText(p.caption, bodyFont(color: Colors.white, lineHeight: 20), maxLines: 4, tagColor: cTealLight),
+                  ],
+                ]),
+              ),
+              if (!preview) ...[
+                const SizedBox(width: 12),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  StreamBuilder<QuerySnapshot>(
+                    stream: likes!.snapshots(),
+                    builder: (_, s) {
+                      final docs = s.data?.docs ?? const [];
+                      final liked = docs.any((d) => d.id == Social.me);
+                      return _act(
+                        Icon(liked ? Icons.favorite : Icons.favorite_border, size: 28, color: liked ? cBrandOrange : Colors.white),
+                        '${docs.length}',
+                        s.hasData ? () => Social.toggle(likes.doc(Social.me), liked) : null,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _act(const Icon(Icons.chat_bubble_outline, size: 28, color: Colors.white), 'Komentar',
+                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(p)))),
+                  const SizedBox(height: 16),
+                  StreamBuilder<bool>(
+                    stream: Social.exists(Social.savedRef(p.id)),
+                    builder: (_, s) {
+                      final saved = s.data == true;
+                      return _act(
+                        Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 28, color: saved ? cBrandOrange : Colors.white),
+                        'Simpan',
+                        s.hasData ? () => Social.toggle(Social.savedRef(p.id), saved) : null,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _act(const Icon(Icons.share_outlined, size: 28, color: Colors.white), 'Bagikan', () => _copyShare(context, p)),
+                  if (p.uid != Social.me) ...[
+                    const SizedBox(height: 16),
+                    _act(const Icon(Icons.flag_outlined, size: 24, color: Colors.white), 'Lapor',
+                        () => askReport(context, type: 'post', targetId: p.id, targetOwner: p.uid)),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    _act(const Icon(Icons.delete_outline, size: 24, color: Colors.white), 'Hapus', () async {
+                      await Posts.col.doc(p.id).delete();
+                      onDeleted?.call();
+                    }),
+                  ],
+                ]),
               ],
             ]),
-            const SizedBox(height: 6),
-            _caption(),
-            if (p.placeName != null) ...[
-              const SizedBox(height: 6),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.place, size: 16, color: Colors.white),
-                const SizedBox(width: 4),
-                Flexible(child: Text(p.placeName!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
-              ]),
-            ],
-          ]),
+          ),
         ),
       ]),
     );

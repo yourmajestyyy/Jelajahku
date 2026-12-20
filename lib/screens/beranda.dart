@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
+import '../brand.dart';
+import '../nav.dart';
+import '../posts.dart';
+import '../social.dart';
 import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'detail_tempat.dart';
 import 'tambah.dart';
+import 'feed_common.dart';
 import 'feed_sosial.dart';
+import 'public_profile.dart' show openProfile;
 
 class JournalView extends StatelessWidget {
   const JournalView({super.key});
@@ -143,8 +150,158 @@ class JournalCard extends StatelessWidget {
   }
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late Future<List<Post>> _forYou = Posts.load(following: false);
+  late Future<List<Post>> _following = Posts.load(following: true);
+
+  Future<void> _reload() async {
+    final a = Posts.load(following: false), b = Posts.load(following: true);
+    setState(() {
+      _forYou = a;
+      _following = b;
+    });
+    try {
+      await Future.wait([a, b]);
+    } catch (_) {}
+  }
+
+  void _newPost() => Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPostScreen()));
+
+  Widget _header() => Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+        decoration: BoxDecoration(color: cBg, border: Border(bottom: BorderSide(color: cBorder))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          // Logo tetap berlatar putih di mode gelap (logo bertinta gelap).
+          Container(
+            padding: isDark.value ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4) : EdgeInsets.zero,
+            decoration: BoxDecoration(
+              color: isDark.value ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const JelajahLogo(height: 24),
+          ),
+          Row(children: [
+            Material(
+              color: cCard,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => ScaffoldMessenger.of(context)
+                    .showSnackBar(const SnackBar(content: Text('Notifikasi segera hadir'))),
+                child: SizedBox(width: 40, height: 40, child: Icon(Icons.notifications_none, size: 20, color: cText)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => shellTab.value = 3,
+              child: AnimatedBuilder(
+                animation: appState,
+                builder: (_, __) => Container(
+                  width: 36,
+                  height: 36,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: cBrandOrange, width: 2)),
+                  child: InitialAvatar(appState.userName, size: 28),
+                ),
+              ),
+            ),
+          ]),
+        ]),
+      );
+
+  Widget _storyItem({required Widget avatar, required String label, required VoidCallback onTap, bool raw = true}) =>
+      GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 64,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            avatar,
+            const SizedBox(height: 4),
+            raw
+                ? m.Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: bodyFont(size: 12, weight: FontWeight.w600, color: cMuted, lineHeight: 14, letterSpacing: 0.3))
+                : Text(label,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: bodyFont(size: 12, weight: FontWeight.w600, lineHeight: 14, letterSpacing: 0.3)),
+          ]),
+        ),
+      );
+
+  /// "Momen Perjalanan": tombol Ceritamu + penjelajah yang baru memposting.
+  Widget _stories() => Container(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 13),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cBorder))),
+        child: SizedBox(
+          height: 74,
+          child: FutureBuilder<List<Post>>(
+            future: _forYou,
+            builder: (_, s) {
+              final seen = <String>{};
+              final authors = <Post>[];
+              for (final p in s.data ?? const <Post>[]) {
+                if (p.uid != Social.me && seen.add(p.uid)) authors.add(p);
+                if (authors.length >= 12) break;
+              }
+              return ListView(scrollDirection: Axis.horizontal, children: [
+                _storyItem(
+                  label: 'Ceritamu',
+                  raw: false,
+                  onTap: _newPost,
+                  avatar: SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: cBorder)),
+                        child: AnimatedBuilder(
+                          animation: appState,
+                          builder: (_, __) => InitialAvatar(appState.userName, size: 48),
+                        ),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: cBrandOrange,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: cBg, width: 2),
+                          ),
+                          child: const Icon(Icons.add, size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+                for (final a in authors) ...[
+                  const SizedBox(width: 12),
+                  _storyItem(
+                    label: a.userName,
+                    onTap: () => openProfile(context, a.uid, a.userName),
+                    avatar: InitialAvatar(a.userName, size: 56, ring: true),
+                  ),
+                ],
+              ]);
+            },
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
@@ -153,22 +310,26 @@ class HomeScreen extends StatelessWidget {
           body: SafeArea(
             bottom: false,
             child: Column(children: [
-              const BrandBar('Beranda'),
-              Row(children: [
-                Expanded(
-                  child: TabBar(
-                    labelColor: cTeal,
-                    indicatorColor: cTeal,
-                    tabs: [Tab(child: Text('Untuk Kamu')), Tab(child: Text('Mengikuti')), Tab(child: Text('Jurnal'))],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Postingan baru',
-                  icon: Icon(Icons.add_box_outlined, color: cTeal),
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPostScreen())),
-                ),
-              ]),
-              const Expanded(child: TabBarView(children: [FeedList(false), FeedList(true), JournalView()])),
+              _header(),
+              _stories(),
+              TabBar(
+                labelColor: cText,
+                unselectedLabelColor: cMuted,
+                indicatorColor: cBrandOrange,
+                indicatorWeight: 2,
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: cBorder,
+                labelStyle: bodyFont(weight: FontWeight.w600, lineHeight: 18, letterSpacing: 0.1),
+                unselectedLabelStyle: bodyFont(weight: FontWeight.w600, lineHeight: 18, letterSpacing: 0.1),
+                tabs: const [Tab(child: Text('Untuk Kamu')), Tab(child: Text('Mengikuti')), Tab(child: Text('Jurnal'))],
+              ),
+              Expanded(
+                child: TabBarView(children: [
+                  FeedList(future: _forYou, following: false, onRefresh: _reload),
+                  FeedList(future: _following, following: true, onRefresh: _reload),
+                  const JournalView(),
+                ]),
+              ),
             ]),
           ),
         ),
