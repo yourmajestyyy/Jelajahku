@@ -6,8 +6,9 @@ import 'theme.dart';
 const kVersionLabel = 'v1.0.0';
 
 const kLogoAsset = 'assets/images/logo_jelajahku.png';
+const kLogoDarkAsset = 'assets/images/logo_jelajahku_dark.png';
 
-/// Logo Jelajahku. Memakai file PNG dari Figma; kalau file belum ditaruh di
+/// Logo Jelajahku (varian terang/gelap mengikuti tema). Kalau file belum ditaruh di
 /// `assets/images/`, otomatis jatuh ke logo teks supaya aplikasi tidak error.
 class JelajahLogo extends StatelessWidget {
   final double height;
@@ -15,7 +16,7 @@ class JelajahLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        kLogoAsset,
+        isDark.value ? kLogoDarkAsset : kLogoAsset,
         height: height,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => Text.rich(
