@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart' hide Text;
 import '../tr.dart';
+import '../nav.dart';
 import '../social.dart';
 import '../theme.dart';
 import 'beranda.dart';
@@ -23,6 +24,18 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     Social.ensureProfile();
+    shellTab.value = _i;
+    shellTab.addListener(_onShellTab);
+  }
+
+  void _onShellTab() {
+    if (mounted && shellTab.value != _i) setState(() => _i = shellTab.value);
+  }
+
+  @override
+  void dispose() {
+    shellTab.removeListener(_onShellTab);
+    super.dispose();
   }
 
   Widget _nav(int idx, IconData off, IconData on, String label) {
@@ -30,7 +43,10 @@ class _ShellState extends State<Shell> {
     final color = sel ? cTealLight : cMuted;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _i = idx),
+        onTap: () => setState(() {
+          _i = idx;
+          shellTab.value = idx;
+        }),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(sel ? on : off, color: color),
           const SizedBox(height: 2),
