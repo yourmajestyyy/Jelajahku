@@ -6,18 +6,20 @@ import 'tr.dart' show tr;
 final ValueNotifier<bool> isDark = ValueNotifier(true);
 bool get _d => isDark.value;
 
-Color get cBg => _d ? const Color(0xFF0A1226) : const Color(0xFFFFFFFF);
-Color get cCard => _d ? const Color(0xFF111B33) : const Color(0xFFF4F4F4);
-Color get cBorder => _d ? const Color(0xFF1E2B4D) : const Color(0xFFE3E2E6);
-Color get cMuted => _d ? const Color(0xFF94A3B8) : const Color(0xFF46474A);
+Color get cBg => _d ? const Color(0xFF121212) : const Color(0xFFFFFFFF);
+Color get cCard => _d ? const Color(0xFF202124) : const Color(0xFFF4F4F4);
+Color get cBorder => _d ? const Color(0xFF2F3033) : const Color(0xFFE3E2E6);
+Color get cMuted => _d ? const Color(0xFFC7C6CA) : const Color(0xFF46474A);
 Color get cText => _d ? Colors.white : const Color(0xFF121212);
-Color get cTeal => _d ? const Color(0xFF1BA6A0) : const Color(0xFFFC4C02);
-Color get cTealLight => _d ? const Color(0xFF61D9D2) : const Color(0xFFFF7A3D);
+Color get cTeal => const Color(0xFFFC4C02);
+Color get cTealLight => const Color(0xFFFF7A3D);
 
-// Token tambahan dari Figma (mode terang). Mode gelap tetap memakai warna lama.
-Color get cBtn => _d ? const Color(0xFF1BA6A0) : const Color(0xFFD94000); // tombol utama
-Color get cOnBtn => _d ? Colors.white : const Color(0xFF060606); // teks di tombol utama
-Color get cLink => _d ? const Color(0xFF61D9D2) : const Color(0xFF852400); // tautan teks
+// Token tambahan dari Figma (terang dan gelap).
+Color get cBtn => const Color(0xFFD94000); // tombol utama
+/// Latar kartu/permukaan: putih (terang) atau #202124 (gelap).
+Color get cSurface => _d ? const Color(0xFF202124) : const Color(0xFFFFFFFF);
+Color get cOnBtn => const Color(0xFF060606); // teks di tombol utama
+Color get cLink => _d ? const Color(0xFFFFDBD0) : const Color(0xFF852400); // tautan teks
 const cBrandOrange = Color(0xFFFC4C02); // oranye logo, dot aktif, progress
 const cOverlay = Color(0xD9121212); // kartu overlay di atas foto
 const cXpChipBg = Color(0xFF5E1700);

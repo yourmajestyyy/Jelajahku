@@ -35,12 +35,12 @@ class Social {
     final out = <Place>[];
     if (!following) {
       final s = await col.orderBy('createdAt', descending: true).limit(30).get();
-      out.addAll(s.docs.map(Place.fromDoc));
+      out.addAll(s.docs.where((d) => d.data()['shared'] != false).map(Place.fromDoc));
     } else {
       final ids = (await user(me).collection('following').get()).docs.map((d) => d.id).toList();
       for (var i = 0; i < ids.length; i += 30) {
         final s = await col.where('uid', whereIn: ids.skip(i).take(30).toList()).get();
-        out.addAll(s.docs.map(Place.fromDoc));
+        out.addAll(s.docs.where((d) => d.data()['shared'] != false).map(Place.fromDoc));
       }
       out.sort((a, b) => b.date.compareTo(a.date));
     }
