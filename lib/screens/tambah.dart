@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, compute, defaultTargetPlatform, kDebugMode;
 import 'package:flutter/material.dart' hide Text;
-import '../tr.dart';
+import 'package:flutter/material.dart' as m show Text;
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -11,9 +11,12 @@ import 'package:latlong2/latlong.dart';
 import '../data.dart';
 import '../repo.dart';
 import '../theme.dart';
+import '../tr.dart';
 import '../widgets.dart';
 import 'achievement_detail.dart';
 import 'category_sheet.dart';
+import 'tambah_saved.dart';
+import 'tambah_views.dart';
 
 /// Dijalankan di isolate: perkecil foto lalu bakar watermark ke piksel.
 Uint8List _stampJpg(Map<String, dynamic> a) {
@@ -32,6 +35,9 @@ Uint8List _stampJpg(Map<String, dynamic> a) {
   return Uint8List.fromList(img.encodeJpg(im, quality: 72));
 }
 
+enum _Step { camera, watermark, form }
+
+/// Alur tambah tempat: Kamera & GPS -> Watermark -> Catat Kunjungan -> Tersimpan.
 class AddPlaceScreen extends StatefulWidget {
   const AddPlaceScreen({super.key});
 
@@ -42,11 +48,17 @@ class AddPlaceScreen extends StatefulWidget {
 class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _name = TextEditingController();
   final _note = TextEditingController();
+  _Step _step = _Step.camera;
   PlaceCategory? _cat;
   Uint8List? _raw;
   Position? _pos;
   DateTime? _shotAt;
-  bool _verified = false, _busy = false, _saving = false;
+  bool _verified = false, _busy = false, _saving = false, _share = true;
+
+  // GPS langsung untuk layar kamera
+  Position? _live;
+  String? _gpsMsg;
+  StreamSubscription<Position>? _gpsSub;
 
   bool get _mobile =>
       defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
@@ -56,18 +68,54 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     super.initState();
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
+    _startGps();
   }
 
   @override
   void dispose() {
+    _gpsSub?.cancel();
     _name.dispose();
     _note.dispose();
     super.dispose();
   }
 
-  void _toast(String m) {
+  void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  // ------------------------------------------------------------------ GPS
+  Future<void> _startGps() async {
+    await _gpsSub?.cancel();
+    _gpsSub = null;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) setState(() => _gpsMsg = 'GPS belum aktif');
+        return;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) setState(() => _gpsMsg = 'Izin lokasi ditolak');
+        return;
+      }
+      _gpsSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0),
+      ).listen(
+        (p) {
+          if (!mounted) return;
+          setState(() {
+            _live = p;
+            _gpsMsg = null;
+          });
+        },
+        onError: (_) {
+          if (mounted) setState(() => _gpsMsg = 'Sinyal GPS bermasalah');
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _gpsMsg = 'GPS tidak tersedia');
+    }
   }
 
   Future<void> _ensureLocation() async {
@@ -84,6 +132,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     }
   }
 
+  // ---------------------------------------------------------------- kamera
   Future<void> _capture() async {
     setState(() => _busy = true);
     try {
@@ -109,6 +158,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         _pos = pos;
         _shotAt = DateTime.now();
         _verified = _mobile;
+        _step = _Step.watermark;
       });
     } on TimeoutException {
       _toast('GPS belum dapat sinyal, coba lagi di tempat terbuka.');
@@ -119,6 +169,27 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     }
   }
 
+  void _retake() {
+    if (_saving) return;
+    setState(() {
+      _raw = null;
+      _pos = null;
+      _shotAt = null;
+      _verified = false;
+      _step = _Step.camera;
+    });
+  }
+
+  void _goBack() {
+    if (_saving) return;
+    if (_step == _Step.form) {
+      setState(() => _step = _Step.watermark);
+    } else if (_step == _Step.watermark) {
+      _retake();
+    }
+  }
+
+  // ---------------------------------------------------------------- simpan
   Place _draft(PlaceCategory cat, Position pos, DateTime at, Uint8List? photo) => Place(
         id: '',
         uid: appState.user?.uid ?? '',
@@ -136,6 +207,18 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   bool get _ready =>
       _raw != null && _pos != null && _cat != null && _name.text.trim().isNotEmpty && !_busy && !_saving;
 
+  /// XP yang akan didapat: 50 dasar + bonus achievement yang terbuka.
+  int get _potentialXp {
+    var xp = 50;
+    final cat = _cat, pos = _pos, at = _shotAt;
+    if (cat != null && pos != null && at != null) {
+      for (final u in appState.unlockedBy(_draft(cat, pos, at, null))) {
+        xp += tierXp[u.tier];
+      }
+    }
+    return xp;
+  }
+
   Future<void> _save() async {
     final cat = _cat, pos = _pos, raw = _raw, at = _shotAt;
     if (cat == null || pos == null || raw == null || at == null || _name.text.trim().isEmpty) return;
@@ -145,7 +228,6 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       return;
     }
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
       final name = _name.text.trim();
@@ -158,6 +240,8 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       ];
       final stamped = await compute(_stampJpg, {'bytes': raw, 'lines': lines});
       final unlocks = appState.unlockedBy(_draft(cat, pos, at, stamped));
+      final xp = _potentialXp;
+      final shared = _share;
       await Repo.add(
         uid: uid,
         userName: appState.userName,
@@ -169,12 +253,18 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
         accuracy: pos.accuracy,
         verified: _verified,
         photo: stamped,
+        shared: shared,
       ).timeout(const Duration(seconds: 20));
+      nav.pushReplacement(MaterialPageRoute(
+        builder: (_) => VisitSavedScreen(placeName: name, xpGained: xp, shared: shared),
+      ));
       if (unlocks.isNotEmpty) {
-        nav.pushReplacement(MaterialPageRoute(builder: (_) => AchievementUnlockedScreen(unlocks.first)));
-      } else {
-        nav.pop();
-        messenger.showSnackBar(const SnackBar(content: Text('Tersimpan! +50 XP')));
+        // Perayaan achievement tampil di atas layar "Kunjungan Tersimpan".
+        Future.delayed(const Duration(milliseconds: 400), () {
+          if (nav.mounted) {
+            nav.push(MaterialPageRoute(builder: (_) => AchievementUnlockedScreen(unlocks.first)));
+          }
+        });
       }
     } on FirebaseException catch (e) {
       _toast('Gagal menyimpan: ${e.message ?? e.code}');
@@ -185,299 +275,274 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
     }
   }
 
-  Widget _label(String t) => Text(t,
-      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: cMuted));
-
-  Widget _photoCard() {
-    if (_raw == null) {
-      return GestureDetector(
-        onTap: _busy ? null : _capture,
-        child: Container(
-          height: 230,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: cCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: cTeal.withAlpha(150), width: 1.5),
-          ),
-          child: Center(
-            child: _busy
-                ? CircularProgressIndicator(color: cTealLight)
-                : Column(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 66,
-                      height: 66,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: cTeal.withAlpha(45)),
-                      child: Icon(Icons.photo_camera, size: 30, color: cTealLight),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('Ambil Foto di Lokasi', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 28),
-                      child: Text(
-                        'Kamera langsung dengan GPS aktif. Lokasi tercatat otomatis dan tidak bisa diubah.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12.5, color: cMuted),
-                      ),
-                    ),
-                  ]),
-          ),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(children: [
-        Image.memory(_raw!, height: 250, width: double.infinity, fit: BoxFit.cover),
-        Positioned(
-          top: 12,
-          left: 12,
-          child: Pill('Foto Utama', icon: Icons.star_outline, bg: Colors.black.withAlpha(150)),
-        ),
-        Positioned(
-          right: 12,
-          bottom: 12,
-          child: FilledButton.icon(
-            onPressed: _busy || _saving ? null : _capture,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.black.withAlpha(170),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
-            ),
-            icon: const Icon(Icons.photo_camera, size: 18),
-            label: const Text('Ganti Foto'),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _nameCard() => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _label('NAMA TEMPAT'),
-            const Spacer(),
-            if (_raw != null) VerifiedBadge(_verified),
-          ]),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: inset('Contoh: Gunung Bromo', icon: _cat?.icon ?? Icons.place_outlined),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: cBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: cBorder),
-            ),
-            child: Row(children: [
-              Icon(_pos == null ? Icons.gps_not_fixed : Icons.near_me, size: 20, color: cTealLight),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _pos == null
-                    ? Text('Lokasi terisi otomatis dari GPS saat kamu mengambil foto.',
-                        style: TextStyle(fontSize: 12.5, color: cMuted))
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(coordText(_pos!.latitude, _pos!.longitude),
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('Terdeteksi via GPS ±${_pos!.accuracy.round()} m',
-                            style: TextStyle(fontSize: 12, color: cMuted)),
-                      ]),
-              ),
-            ]),
-          ),
-        ]),
-      );
-
-  Widget _catCard() {
-    final quick = <PlaceCategory>[
-      for (final n in ['Gunung', 'Pantai', 'Kafe', 'Danau', 'Museum']) catByName(n),
-    ];
-    if (_cat != null && !quick.contains(_cat)) quick.insert(0, _cat!);
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _label('PILIH KATEGORI'),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final c in quick)
-            GestureDetector(
-              onTap: () => setState(() => _cat = c),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                  color: _cat == c ? cTeal : cBg,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: _cat == c ? cTealLight : cBorder),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(c.icon, size: 16, color: _cat == c ? Colors.white : cMuted),
-                  const SizedBox(width: 6),
-                  Text(c.name,
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700, color: _cat == c ? Colors.white : cMuted)),
-                ]),
-              ),
-            ),
-          GestureDetector(
-            onTap: () async {
-              final c = await showCategorySheet(context, _cat);
-              if (c != null) setState(() => _cat = c);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: cTealLight.withAlpha(150)),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.grid_view, size: 16, color: cTealLight),
-                SizedBox(width: 6),
-                Text('Semua Kategori',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cTealLight)),
-              ]),
-            ),
-          ),
-        ]),
-      ]),
-    );
-  }
-
-  Widget _noteCard() => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _label('CATATAN PENGALAMAN'),
-            const Spacer(),
-            Text('${_note.text.length} / 300 karakter',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cGreen)),
-          ]),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _note,
-            maxLines: 4,
-            maxLength: 300,
-            decoration: inset('Ceritakan pengalamanmu di sini...').copyWith(counterText: ''),
-          ),
-        ]),
-      );
-
-  Widget _dateCard() {
-    final d = _shotAt ?? DateTime.now();
-    return Panel(
-      child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: cBg, borderRadius: BorderRadius.circular(12)),
-          child: Icon(Icons.calendar_today, size: 20, color: cTealLight),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Tanggal Kunjungan', style: TextStyle(fontSize: 12, color: cMuted)),
-            Text('${fmtDate(d)}, ${fmtTime(d)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          ]),
-        ),
-        Pill('Otomatis', color: cMuted),
-      ]),
-    );
-  }
-
-  Widget _unlockCard() {
-    final cat = _cat, pos = _pos, at = _shotAt;
-    if (_raw == null || cat == null || pos == null || at == null) return const SizedBox.shrink();
-    final un = appState.unlockedBy(_draft(cat, pos, at, null));
-    var xp = 50;
-    for (final u in un) {
-      xp += tierXp[u.tier];
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: cOrange.withAlpha(28),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cOrange.withAlpha(120)),
-        ),
-        child: Row(children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: cOrange.withAlpha(60), borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.workspace_premium, color: cOrange),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text(un.isEmpty ? 'HADIAH TEMPAT BARU' : 'SIAP TERBUKA!',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cOrange)),
-                const SizedBox(width: 8),
-                Pill('+$xp XP', color: cOrange),
-              ]),
-              const SizedBox(height: 4),
-              Text(
-                  un.isEmpty
-                      ? 'Menambah progres achievement-mu'
-                      : 'Pencapaian ${un.first.a.title} Tier ${tierNames[un.first.tier]}',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('Tersimpan segera setelah tempat dikirim',
-                  style: TextStyle(fontSize: 12, color: cMuted)),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
+  // ------------------------------------------------------------------ build
   @override
   Widget build(BuildContext context) {
+    final pos = _pos, at = _shotAt, raw = _raw;
+    final Widget body;
+    switch (_step) {
+      case _Step.camera:
+        body = CameraGpsView(
+          live: _live,
+          gpsMsg: _gpsMsg,
+          busy: _busy,
+          mobile: _mobile,
+          onClose: () => Navigator.of(context).maybePop(),
+          onShutter: _capture,
+          onRefreshGps: _startGps,
+        );
+      case _Step.watermark:
+        if (raw == null || pos == null || at == null) {
+          body = const SizedBox.shrink();
+        } else {
+          body = WatermarkView(
+            photo: raw,
+            name: _name.text,
+            cat: _cat,
+            lat: pos.latitude,
+            lng: pos.longitude,
+            accuracy: pos.accuracy,
+            at: at,
+            verified: _verified,
+            onRetake: _retake,
+            onNext: () => setState(() => _step = _Step.form),
+          );
+        }
+      case _Step.form:
+        body = _form();
+    }
+    return PopScope(
+      canPop: _step == _Step.camera && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: body,
+    );
+  }
+
+  // ------------------------------------------------------- form "Catat Kunjungan"
+  Widget _label(String t) => Text(t, style: bodyFont(weight: FontWeight.w600, lineHeight: 18, letterSpacing: 0.1));
+
+  Widget _chip(String text, {required bool selected, required VoidCallback onTap, IconData? icon}) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: selected ? 12 : 13, vertical: selected ? 5 : 5),
+          decoration: BoxDecoration(
+            color: selected ? cBtn : cCard,
+            borderRadius: BorderRadius.circular(99),
+            border: selected ? null : Border.all(color: cBorder),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 14, color: cText), const SizedBox(width: 4)],
+            Text(text,
+                style: bodyFont(
+                    size: 12, weight: FontWeight.w600, color: selected ? cOnBtn : cText, lineHeight: 16, letterSpacing: 0.2)),
+          ]),
+        ),
+      );
+
+  Widget _banner(Position pos) {
+    final ok = _verified;
+    final bg = ok ? kGpsOkBg : cCard;
+    final fg = ok ? kGpsOkText : cText;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: ok ? null : Border.all(color: cBorder),
+      ),
+      child: Row(children: [
+        Icon(ok ? Icons.gps_fixed : Icons.science_outlined, size: 20, color: fg),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ok
+                ? m.Text('GPS Terverifikasi • Akurasi ±${pos.accuracy.round()}m',
+                    style: bodyFont(weight: FontWeight.w600, color: fg, lineHeight: 18, letterSpacing: 0.1))
+                : Text('Mode Uji • lokasi tidak terverifikasi',
+                    style: bodyFont(weight: FontWeight.w600, color: fg, lineHeight: 18, letterSpacing: 0.1)),
+            m.Text(latLngText(pos.latitude, pos.longitude), style: monoFont(color: fg)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(color: ok ? kGpsOkChip : cMuted, borderRadius: BorderRadius.circular(99)),
+          child: Text(ok ? 'Valid' : 'Uji',
+              style: bodyFont(size: 12, weight: FontWeight.w600, color: Colors.white, lineHeight: 14, letterSpacing: 0.3)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _form() {
+    final pos = _pos, raw = _raw, at = _shotAt;
+    if (pos == null || raw == null || at == null) return const Scaffold(body: SizedBox.shrink());
+    final quick = <PlaceCategory>[
+      for (final n in ['Gunung', 'Pantai', 'Kafe', 'Museum', 'Landmark']) catByName(n),
+    ];
+    if (_cat != null && !quick.contains(_cat)) quick.insert(0, _cat!);
+    final xp = _potentialXp;
     final missing = <String>[
-      if (_raw == null) 'foto',
       if (_name.text.trim().isEmpty) 'nama tempat',
       if (_cat == null) 'kategori',
     ];
+    final dark = isDark.value;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tambah Tempat'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
+      body: SafeArea(
+        child: Column(children: [
+          // header
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+            decoration: BoxDecoration(color: cBg, border: Border(bottom: BorderSide(color: cBorder))),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Row(children: [
+                Material(
+                  color: cCard,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _saving ? null : _goBack,
+                    child: SizedBox(width: 40, height: 40, child: Icon(Icons.arrow_back, size: 20, color: cText)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('Catat Kunjungan',
+                    style: headFont(size: 17, weight: FontWeight.w700, lineHeight: 22, letterSpacing: -0.1)),
+              ]),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: dark ? cBrandOrange.withAlpha(40) : const Color(0xFFFFEDE8),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: m.Text('Potensi +$xp XP',
+                    style: bodyFont(size: 12, weight: FontWeight.w600, color: cLink, lineHeight: 14, letterSpacing: 0.3)),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _banner(pos),
+                const SizedBox(height: 16),
+                PhotoStampPreview(
+                  photo: raw,
+                  name: _name.text,
+                  cat: _cat,
+                  lat: pos.latitude,
+                  lng: pos.longitude,
+                  accuracy: pos.accuracy,
+                  at: at,
+                  onRetake: _saving ? null : _retake,
+                ),
+                const SizedBox(height: 8),
+                Text('Foto diambil langsung dari kamera dengan watermark GPS otomatis sebagai bukti kunjungan sah.',
+                    style: bodyFont(size: 12, color: cMuted, lineHeight: 16, letterSpacing: 0.1)),
+                const SizedBox(height: 16),
+                _label('Nama Tempat'),
+                const SizedBox(height: 4),
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  style: bodyFont(lineHeight: 20),
+                  decoration: inset('Contoh: Kawah Bromo'),
+                ),
+                const SizedBox(height: 16),
+                _label('Kategori Tempat'),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final c in quick) _chip(c.name, selected: _cat == c, onTap: () => setState(() => _cat = c)),
+                  _chip('Semua Kategori', selected: false, icon: Icons.grid_view, onTap: () async {
+                    final c = await showCategorySheet(context, _cat);
+                    if (c != null) setState(() => _cat = c);
+                  }),
+                ]),
+                const SizedBox(height: 16),
+                _label('Cerita Perjalanan'),
+                const SizedBox(height: 4),
+                TextField(
+                  controller: _note,
+                  minLines: 3,
+                  maxLines: 6,
+                  maxLength: 300,
+                  style: bodyFont(lineHeight: 20),
+                  decoration: inset('Ceritakan pengalamanmu di sini...').copyWith(counterText: ''),
+                ),
+                const SizedBox(height: 16),
+                // Bagikan ke feed
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: cCard,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: cBorder),
+                  ),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Bagikan ke Feed Komunitas',
+                            style: bodyFont(size: 15, weight: FontWeight.w600, lineHeight: 20)),
+                        Text('Tampilkan kunjungan ini kepada pengikutmu',
+                            style: bodyFont(size: 12, color: cMuted, lineHeight: 16, letterSpacing: 0.1)),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    _Toggle(on: _share, onChanged: (v) => setState(() => _share = v)),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  style: tealStyle(h: 48),
+                  onPressed: _ready ? _save : null,
+                  icon: _saving
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: cOnBtn))
+                      : const Icon(Icons.check_circle_outline, size: 20),
+                  label: _saving
+                      ? Text('Menyimpan...', style: bodyFont(weight: FontWeight.w600, color: cOnBtn, lineHeight: 18, letterSpacing: 0.1))
+                      : m.Text('Simpan Kunjungan & Klaim +$xp XP',
+                          style: bodyFont(weight: FontWeight.w600, color: cOnBtn, lineHeight: 18, letterSpacing: 0.1)),
+                ),
+                if (missing.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: m.Text('Lengkapi dulu: ${missing.join(', ')}.',
+                        textAlign: TextAlign.center,
+                        style: bodyFont(size: 12, color: cMuted, lineHeight: 16, letterSpacing: 0.1)),
+                  ),
+                const SizedBox(height: 16),
+              ]),
+            ),
+          ),
+        ]),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        _photoCard(),
-        const SizedBox(height: 12),
-        _nameCard(),
-        const SizedBox(height: 12),
-        _catCard(),
-        const SizedBox(height: 12),
-        _noteCard(),
-        const SizedBox(height: 12),
-        _dateCard(),
-        _unlockCard(),
-        const SizedBox(height: 18),
-        FilledButton.icon(
-          style: tealStyle(),
-          onPressed: _ready ? _save : null,
-          icon: _saving
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-              : const Icon(Icons.check_circle_outline, size: 20),
-          label: Text(_saving ? 'Menyimpan...' : 'Simpan Tempat'),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          missing.isEmpty
-              ? 'Watermark koordinat ditambahkan ke fotomu saat disimpan.'
-              : 'Lengkapi dulu: ${missing.join(', ')}.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: cMuted),
-        ),
-      ]),
     );
   }
+}
+
+class _Toggle extends StatelessWidget {
+  final bool on;
+  final ValueChanged<bool> onChanged;
+  const _Toggle({required this.on, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => onChanged(!on),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 44,
+          height: 24,
+          padding: const EdgeInsets.all(2),
+          alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+          decoration: BoxDecoration(color: on ? cBrandOrange : cBorder, borderRadius: BorderRadius.circular(99)),
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          ),
+        ),
+      );
 }
