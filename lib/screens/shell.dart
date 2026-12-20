@@ -19,7 +19,12 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   // Urutan halaman (indeks dipakai juga oleh shellTab): 0 Peta, 1 Jelajah, 2 Beranda, 3 Profil.
   int _i = 2;
-  static const _pages = [MapScreen(), ExploreScreen(), HomeScreen(), ProfileScreen()];
+  static const _pages = [
+    MapScreen(),
+    ExploreScreen(),
+    HomeScreen(),
+    ProfileScreen()
+  ];
 
   @override
   void initState() {
@@ -44,7 +49,8 @@ class _ShellState extends State<Shell> {
         shellTab.value = idx;
       });
 
-  void _add() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPlaceScreen()));
+  void _add() => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => const AddPlaceScreen()));
 
   Widget _item(int idx, IconData off, IconData on, String label) {
     final sel = _i == idx;
@@ -52,13 +58,19 @@ class _ShellState extends State<Shell> {
       child: InkWell(
         onTap: () => _select(idx),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(sel ? on : off, size: 22, color: sel ? cBrandOrange : cMuted),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
                 style: bodyFont(
-                    size: 12, weight: FontWeight.w600, color: sel ? cText : cMuted, lineHeight: 14, letterSpacing: 0.3)),
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: sel ? cText : cMuted,
+                    lineHeight: 14,
+                    letterSpacing: 0.3)),
           ]),
         ),
       ),
@@ -80,31 +92,40 @@ class _ShellState extends State<Shell> {
               bottom: 0,
               height: 64,
               child: Container(
-                padding: const EdgeInsets.fromLTRB(8, 9, 8, 8),
-                decoration: BoxDecoration(color: cSurface, border: Border(top: BorderSide(color: cBorder))),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _item(2, Icons.home_outlined, Icons.home, 'Beranda'),
-                  _item(1, Icons.explore_outlined, Icons.explore, 'Jelajah'),
-                  Expanded(
-                    child: InkWell(
-                      onTap: _add,
-                      child: SizedBox(
-                        height: 47,
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text('Tambah',
-                                style: bodyFont(
-                                    size: 12, weight: FontWeight.w600, color: cText, lineHeight: 14, letterSpacing: 0.3)),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                decoration: BoxDecoration(
+                    color: cSurface,
+                    border: Border(top: BorderSide(color: cBorder))),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _item(2, Icons.home_outlined, Icons.home, 'Beranda'),
+                      _item(
+                          1, Icons.explore_outlined, Icons.explore, 'Jelajah'),
+                      Expanded(
+                        child: InkWell(
+                          onTap: _add,
+                          child: SizedBox(
+                            height: 47,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text('Tambah',
+                                    style: bodyFont(
+                                        size: 12,
+                                        weight: FontWeight.w600,
+                                        color: cText,
+                                        lineHeight: 14,
+                                        letterSpacing: 0.3)),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  _item(0, Icons.map_outlined, Icons.map, 'Peta'),
-                  _item(3, Icons.person_outline, Icons.person, 'Profil'),
-                ]),
+                      _item(0, Icons.map_outlined, Icons.map, 'Peta'),
+                      _item(3, Icons.person_outline, Icons.person, 'Profil'),
+                    ]),
               ),
             ),
             Positioned(
