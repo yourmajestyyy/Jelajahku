@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart' hide Text;
+import '../chat.dart';
 import '../data.dart';
 import '../posts.dart';
 import '../social.dart';
@@ -10,10 +10,13 @@ import '../tr.dart';
 import '../widgets.dart';
 import 'achievement_collection.dart';
 import 'detail_tempat.dart';
+import 'edit_profil.dart';
 import 'feed_common.dart';
 import 'feed_sosial.dart';
 import 'post_detail.dart';
+import 'peta.dart';
 import 'public_profile.dart';
+import 'settings.dart';
 
 /// Profil Explorer (desain Figma): header, statistik, bio, kartu lencana, tab Postingan/Tempat/Tersimpan.
 class ProfileScreen extends StatefulWidget {
@@ -48,135 +51,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return l.take(2).map((e) => e.$2).join(' · ');
   }
 
-  void _soon(String what) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what segera hadir')));
-
-  // ---------- aksi ----------
-  Future<void> _logout() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cCard,
-        title: const Text('Keluar?'),
-        content: const Text('Kamu harus masuk lagi untuk melanjutkan.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Keluar', style: TextStyle(color: cDanger)),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await FirebaseAuth.instance.signOut();
-  }
-
-  void _language() => showModalBottomSheet<void>(
-        context: context,
-        builder: (c) => ListView(children: [
-          for (final e in langNames.entries)
-            ListTile(
-              title: Text(e.value),
-              trailing: e.key == lang.value ? const Icon(Icons.check, color: cBrandOrange) : null,
-              onTap: () {
-                lang.value = e.key;
-                Navigator.pop(c);
-              },
-            ),
-        ]),
-      );
-
-  void _settings() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: cSurface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              leading: Icon(isDark.value ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: cText),
-              title: Text(isDark.value ? 'Mode terang' : 'Mode gelap'),
-              onTap: () {
-                Navigator.pop(ctx);
-                isDark.value = !isDark.value;
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.language, color: cText),
-              title: Text('${tr('Bahasa')}: ${langNames[lang.value]}'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _language();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.lock_outline, color: cText),
-              title: const Text('Profil publik dan privasi'),
-              onTap: () {
-                Navigator.pop(ctx);
-                openProfile(context, Social.me, appState.userName);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout, color: cDanger),
-              title: const Text('Keluar', style: TextStyle(color: cDanger)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _logout();
-              },
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  void _edit(String un, String bio) {
-    final u = TextEditingController(text: un);
-    final b = TextEditingController(text: bio);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: cSurface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Edit Profil', style: headFont(size: 18, lineHeight: 24)),
-          const SizedBox(height: 16),
-          TextField(controller: u, maxLength: 20, decoration: inset('Username', icon: Icons.alternate_email)),
-          const SizedBox(height: 8),
-          TextField(controller: b, maxLength: 150, maxLines: 3, decoration: inset('Bio')),
-          const SizedBox(height: 12),
-          FilledButton(
-            style: tealStyle(h: 48),
-            onPressed: () async {
-              final nav = Navigator.of(ctx);
-              final msg = ScaffoldMessenger.of(context);
-              final nu = u.text.trim().replaceAll('@', '').toLowerCase();
-              String? err;
-              if (nu.isNotEmpty && nu != un) err = await Social.setUsername(nu);
-              if (err == null) {
-                await Social.user(Social.me).set({'bio': b.text.trim()}, SetOptions(merge: true));
-              }
-              if (err != null) {
-                msg.showSnackBar(SnackBar(content: Text(err)));
-                return;
-              }
-              nav.pop();
-            },
-            child: const Text('Simpan'),
-          ),
-        ]),
-      ),
-    ).whenComplete(() {
-      u.dispose();
-      b.dispose();
-    });
-  }
-
   // ---------- bagian UI ----------
+  void _openMap() => Navigator.push(context, MaterialPageRoute(builder: (_) => const MapScreen()));
+
   Widget _round(IconData icon, VoidCallback onTap) => GestureDetector(
         onTap: onTap,
         child: Container(
@@ -203,8 +80,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               _round(Icons.add_box_outlined,
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPostScreen()))),
-              _round(Icons.chat_bubble_outline, () => _soon('Chat')),
-              _round(Icons.settings_outlined, _settings),
+              _round(Icons.chat_bubble_outline, () => openInbox(context)),
+              _round(Icons.settings_outlined,
+                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
             ]),
           ),
         ),
@@ -245,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 20),
           Expanded(
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-              _stat(_n(appState.mine.length), 'Tempat'),
+              _stat(_n(appState.mine.length), 'Tempat', onTap: _openMap),
               StreamBuilder<List<String>>(
                 stream: Social.ids(Social.me, 'followers'),
                 builder: (_, s) => _stat(_n(s.data?.length ?? 0), 'Pengikut',
@@ -285,7 +163,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
-              onPressed: () => _edit(un, bio),
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfilScreen())),
               child: const Text('Edit Profil'),
             ),
           ),
@@ -323,6 +202,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(_topTiers(appState.mine),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: bodyFont(size: 12, color: cMuted)),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: cMuted),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _openMap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cCard,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cBorder),
+            ),
+            child: Row(children: [
+              const Icon(Icons.map_outlined, size: 26, color: cBrandOrange),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Peta Eksplorasiku',
+                      style: headFont(size: 15, weight: FontWeight.w700, lineHeight: 20)),
+                  const SizedBox(height: 2),
+                  Text('${appState.mine.length} tempat dikunjungi',
                       style: bodyFont(size: 12, color: cMuted)),
                 ]),
               ),

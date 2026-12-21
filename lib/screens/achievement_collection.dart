@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart' hide Text;
-import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
-import '../widgets.dart';
+import '../tr.dart';
 import 'achievement_detail.dart';
 
-/// Koleksi achievement (dulu isi tab Profil). Dibuka dari kartu lencana di Profil.
+/// Lencana Pencapaian (desain Figma): chip filter tier + grid 2 kolom.
+/// Dibuka dari kartu lencana di Profil dan dari "Semua Badge" di Aktivitas.
 class AchievementCollectionScreen extends StatefulWidget {
   const AchievementCollectionScreen({super.key});
 
@@ -14,169 +14,178 @@ class AchievementCollectionScreen extends StatefulWidget {
 }
 
 class _AchievementCollectionState extends State<AchievementCollectionScreen> {
-  int _tab = 0;
+  // 0 = Semua, 1..5 = tier Perunggu..Berlian, 6 = Spesial
+  int _f = 0;
 
-  Widget _tabs() {
-    const labels = ['Bertingkat', 'Spesial', 'Terkunci'];
-    return Panel(
-      padding: const EdgeInsets.all(4),
-      child: Row(children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _tab = i),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: BoxDecoration(
-                  color: _tab == i ? cTeal.withAlpha(60) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(labels[i],
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, color: _tab == i ? cTealLight : cMuted)),
-              ),
-            ),
+  Widget _chip(String label, int idx) {
+    final on = _f == idx;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () => setState(() => _f = idx),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? cBtn : cCard,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: on ? cBtn : cBorder),
           ),
-      ]),
+          child: Text(label,
+              style: bodyFont(size: 13, weight: FontWeight.w600, color: on ? Colors.white : cText)),
+        ),
+      ),
     );
   }
 
-  Widget _badgeGrid(List<Place> ps, List<SpecialBadge> list) {
-    if (list.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: Text('Tidak ada lencana di sini.', style: TextStyle(color: cMuted))),
-      );
-    }
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.88,
-      children: [
-        for (final b in list)
-          Builder(builder: (_) {
-            final on = b.unlocked(ps);
-            return Panel(
-              padding: const EdgeInsets.all(8),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? b.color.withAlpha(45) : cBg,
-                    border: Border.all(color: on ? b.color : cBorder, width: 1.5),
-                    boxShadow: on ? [BoxShadow(color: b.color.withAlpha(90), blurRadius: 14)] : null,
-                  ),
-                  child: Icon(on ? b.icon : Icons.lock_outline, color: on ? b.color : cMuted),
-                ),
-                const SizedBox(height: 8),
-                Text(b.title,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(on ? 'Terbuka' : 'Terkunci',
-                    style: TextStyle(fontSize: 11, color: on ? cGreen : cMuted)),
-              ]),
-            );
-          }),
-      ],
+  Widget _card({
+    required IconData icon,
+    required bool unlocked,
+    required String pill,
+    required Color pillColor,
+    required String title,
+    required String sub,
+    VoidCallback? onTap,
+  }) {
+    final dark = isDark.value;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+        decoration: BoxDecoration(
+          color: cCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: cBorder),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: unlocked ? (dark ? cXpChipBg : const Color(0xFFFFDBD0)) : cBorder,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 26, color: unlocked ? cBrandOrange : cMuted),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(color: pillColor.withAlpha(45), borderRadius: BorderRadius.circular(99)),
+            child: Text(pill, style: bodyFont(size: 12, weight: FontWeight.w700, color: pillColor)),
+          ),
+          const SizedBox(height: 8),
+          Text(title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: headFont(size: 15, weight: FontWeight.w700, lineHeight: 20)),
+          const SizedBox(height: 4),
+          Text(sub,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: bodyFont(size: 12, color: cMuted)),
+        ]),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final labels = ['Semua', ...tierNames, 'Spesial'];
     return Scaffold(
-      appBar: AppBar(title: const Text('Koleksi Achievement')),
       body: AnimatedBuilder(
         animation: appState,
         builder: (_, __) {
           final ps = appState.mine;
-          final tiered = achievements;
-          final lockedTiers = achievements.where((a) => a.tierOf(ps) < 0).toList();
-          final lockedBadges = specialBadges.where((b) => !b.unlocked(ps)).toList();
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-            const LevelCard(),
-            const SizedBox(height: 16),
-            _tabs(),
-            const SizedBox(height: 16),
-              if (_tab == 0) ...[
-                sectionTitle(Icons.workspace_premium, 'Pencapaian Bertingkat', trailing: '${tiered.length} kategori'),
-                for (final a in tiered) _TierCard(a),
-              ] else if (_tab == 1) ...[
-                sectionTitle(Icons.auto_awesome, 'Lencana Spesial', color: cOrange),
-                _badgeGrid(ps, specialBadges),
-              ] else ...[
-                sectionTitle(Icons.lock_outline, 'Belum Terbuka', color: cMuted),
-                if (lockedTiers.isEmpty && lockedBadges.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: Text('Semua sudah terbuka!', style: TextStyle(color: cGreen))),
-                  ),
-                for (final a in lockedTiers) _TierCard(a),
-                if (lockedBadges.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  _badgeGrid(ps, lockedBadges),
-                ],
-              ],
+          final cards = <Widget>[];
+
+          if (_f != 6) {
+            for (final a in achievements) {
+              final n = a.count(ps);
+              final t = a.tierFor(n);
+              if (_f != 0 && t != _f - 1) continue;
+              final hasNext = t + 1 < a.needs.length;
+              cards.add(_card(
+                icon: a.icon,
+                unlocked: t >= 0,
+                pill: t >= 0 ? tierNames[t] : 'Terkunci',
+                pillColor: t >= 0 ? tierColors[t] : cMuted,
+                title: a.title,
+                sub: hasNext ? '$n / ${a.needs[t + 1]} ${a.unit}' : '$n ${a.unit}',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AchievementDetailScreen(a))),
+              ));
+            }
+          }
+          if (_f == 0 || _f == 6) {
+            for (final b in specialBadges) {
+              final ok = b.unlocked(ps);
+              cards.add(_card(
+                icon: b.icon,
+                unlocked: ok,
+                pill: ok ? 'Spesial' : 'Terkunci',
+                pillColor: ok ? b.color : cMuted,
+                title: b.title,
+                sub: b.desc,
+              ));
+            }
+          }
+
+          return Column(children: [
+            Container(
+              decoration: BoxDecoration(color: cBg, border: Border(bottom: BorderSide(color: cBorder))),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Row(children: [
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: cCard, shape: BoxShape.circle),
+                        child: Icon(Icons.arrow_back, size: 22, color: cText),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('Lencana Pencapaian', style: headFont(size: 18, lineHeight: 24))),
+                  ]),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: SizedBox(
+                height: 34,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  children: [for (var i = 0; i < labels.length; i++) _chip(labels[i], i)],
+                ),
+              ),
+            ),
+            Expanded(
+              child: cards.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text('Belum ada lencana di tier ini.',
+                            textAlign: TextAlign.center, style: bodyFont(size: 14, color: cMuted)),
+                      ),
+                    )
+                  : GridView.count(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.8,
+                      children: cards,
+                    ),
+            ),
           ]);
         },
-      ),
-    );
-  }
-}
-
-class _TierCard extends StatelessWidget {
-  final Achievement a;
-  const _TierCard(this.a);
-
-  @override
-  Widget build(BuildContext context) {
-    final n = a.count(appState.mine);
-    final t = a.tierFor(n);
-    final hasNext = t + 1 < a.needs.length;
-    final target = hasNext ? a.needs[t + 1] : a.needs.last;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Panel(
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AchievementDetailScreen(a))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(color: cBg, borderRadius: BorderRadius.circular(12)),
-              child: Icon(a.icon, color: t >= 0 ? tierColors[t] : cMuted),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Pill(t >= 0 ? 'Tier ${tierNames[t]} Aktif' : 'Belum Terbuka',
-                    color: t >= 0 ? tierColors[t] : cMuted),
-              ]),
-            ),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('$n', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              Text('/ $target ${a.unit}', style: TextStyle(fontSize: 11, color: cMuted)),
-            ]),
-          ]),
-          const SizedBox(height: 10),
-          Text(a.desc, style: TextStyle(fontSize: 13, color: cMuted)),
-          const SizedBox(height: 12),
-          GradBar(n / target),
-          const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (var i = 0; i < tierNames.length; i++) TierMedal(i, t),
-          ]),
-        ]),
       ),
     );
   }

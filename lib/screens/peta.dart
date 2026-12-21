@@ -17,7 +17,10 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  final _mc = MapController();
+  final _mc = MapController(); // peta kecil di mode Submit Saya
+  final _fc = MapController(); // peta penuh di mode Peta
+  bool _full = false; // false = Submit Saya, true = Peta penuh
+  bool _showPins = true; // di mode Peta: tampilkan submit saya atau peta saja
   String? _group; // nama CatGroup, null = semua
   int? _year; // null = semua tahun
   String? _selId;
@@ -36,13 +39,14 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     appState.removeListener(_onData);
     _mc.dispose();
+    _fc.dispose();
     super.dispose();
   }
 
   void _onData() {
     if (!_fitted && mounted && appState.mine.isNotEmpty) {
       _fitted = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fit(_visible()));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fit(_visible(), _full ? _fc : _mc));
     }
   }
 
@@ -69,10 +73,14 @@ class _MapScreenState extends State<MapScreen> {
 
   String _km(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
 
-  void _fit(List<Place> ps) {
-    if (ps.isEmpty || !mounted) return;
+  void _fit(List<Place> ps, MapController c) {
+    if (!mounted) return;
     try {
-      _mc.fitCamera(CameraFit.bounds(
+      if (ps.isEmpty) {
+        c.move(const LatLng(-2.5, 118), 4);
+        return;
+      }
+      c.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(ps.map((p) => p.pos).toList()),
         padding: const EdgeInsets.all(48),
         maxZoom: 12,
@@ -80,7 +88,22 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  void _refit() => WidgetsBinding.instance.addPostFrameCallback((_) => _fit(_visible()));
+  void _zoom(MapController c, double d) {
+    try {
+      final cam = c.camera;
+      c.move(cam.center, math.min(18.0, math.max(2.0, cam.zoom + d)));
+    } catch (_) {}
+  }
+
+  void _refit() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fit(_visible(), _full ? _fc : _mc));
+
+  Place? _sel(List<Place> ps) {
+    for (final p in ps) {
+      if (p.id == _selId) return p;
+    }
+    return null;
+  }
 
   Widget _chip(String label, bool on, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(right: 8),
@@ -154,6 +177,18 @@ class _MapScreenState extends State<MapScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(children: [
+              if (Navigator.canPop(context)) ...[
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: cCard, shape: BoxShape.circle),
+                    child: Icon(Icons.arrow_back, size: 22, color: cText),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Peta Eksplorasiku', style: headFont(size: 24, lineHeight: 30)),
@@ -181,6 +216,67 @@ class _MapScreenState extends State<MapScreen> {
         ),
       );
 
+  Widget _ctl(IconData icon, VoidCallback onTap, double size) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: size,
+          height: size,
+          margin: const EdgeInsets.only(top: 8),
+          decoration: BoxDecoration(
+            color: cSurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: cBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withAlpha(40), blurRadius: 6)],
+          ),
+          child: Icon(icon, size: size * 0.5, color: cText),
+        ),
+      );
+
+  Widget _controls(MapController c, List<Place> ps, {double size = 40}) => Column(mainAxisSize: MainAxisSize.min, children: [
+        _ctl(Icons.add, () => _zoom(c, 1), size),
+        _ctl(Icons.remove, () => _zoom(c, -1), size),
+        _ctl(Icons.my_location, () => _fit(ps, c), size),
+      ]);
+
+  Widget _attribution() => Text('© OpenStreetMap contributors', style: bodyFont(size: 9, color: cMuted));
+
+  /// Peta yang dipakai kedua mode. Zoom: roda mouse, cubit, ketuk dua kali, dan tombol + / -.
+  Widget _map(MapController c, List<Place> ps, bool pins) => FlutterMap(
+        mapController: c,
+        options: MapOptions(
+          initialCenter: const LatLng(-2.5, 118),
+          initialZoom: 4,
+          minZoom: 2,
+          maxZoom: 18,
+          interactionOptions: InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+          onMapReady: pins ? () => _fit(_visible(), c) : null,
+          onTap: (_, __) {
+            if (_selId != null) setState(() => _selId = null);
+          },
+        ),
+        children: [
+          darkTiles(),
+          if (pins)
+            MarkerLayer(markers: [
+              for (final p in ps)
+                Marker(
+                  point: p.pos,
+                  width: 48,
+                  height: 48,
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => _selId = p.id);
+                      try {
+                        c.move(p.pos, math.max(c.camera.zoom, 10.0));
+                      } catch (_) {}
+                    },
+                    child: _Pin(p, selected: p.id == _selId),
+                  ),
+                ),
+            ]),
+        ],
+      );
+
   Widget _mapCard(List<Place> ps) => Container(
         height: 256,
         clipBehavior: Clip.antiAlias,
@@ -189,57 +285,117 @@ class _MapScreenState extends State<MapScreen> {
           border: Border.all(color: cBorder),
         ),
         child: Stack(children: [
-          Positioned.fill(
-            child: FlutterMap(
-              mapController: _mc,
-              options: MapOptions(
-                initialCenter: const LatLng(-2.5, 118),
-                initialZoom: 4,
-                interactionOptions: InteractionOptions(
-                  flags: InteractiveFlag.drag | InteractiveFlag.pinchZoom | InteractiveFlag.doubleTapZoom,
-                ),
-              ),
-              children: [
-                darkTiles(),
-                MarkerLayer(markers: [
-                  for (final p in ps)
-                    Marker(
-                      point: p.pos,
-                      width: 48,
-                      height: 48,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _selId = p.id);
-                          try {
-                            _mc.move(p.pos, math.max(_mc.camera.zoom, 10.0));
-                          } catch (_) {}
-                        },
-                        child: _Pin(p, selected: p.id == _selId),
-                      ),
-                    ),
-                ]),
-              ],
-            ),
-          ),
-          Positioned(
-            right: 10,
-            bottom: 10,
-            child: GestureDetector(
-              onTap: () => _fit(ps),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: cSurface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: cBorder),
-                ),
-                child: Icon(Icons.my_location, size: 18, color: cText),
-              ),
-            ),
-          ),
+          Positioned.fill(child: _map(_mc, ps, true)),
+          Positioned(right: 10, top: 2, child: _controls(_mc, ps, size: 34)),
+          Positioned(right: 8, bottom: 4, child: _attribution()),
         ]),
       );
+
+  // ---------- mode Peta (layar penuh) ----------
+  Widget _seg(String label, IconData icon, {required bool full}) {
+    final on = _full == full;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (_full == full) return;
+          setState(() {
+            _full = full;
+            _selId = null;
+          });
+        },
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: on ? cBtn : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 18, color: on ? Colors.white : cMuted),
+            const SizedBox(width: 6),
+            Text(label, style: bodyFont(size: 14, weight: FontWeight.w600, color: on ? Colors.white : cMuted)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeToggle() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: cCard,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: cBorder),
+          ),
+          child: Row(children: [
+            _seg('Submit Saya', Icons.bookmark_added_outlined, full: false),
+            _seg('Peta', Icons.map_outlined, full: true),
+          ]),
+        ),
+      );
+
+  Widget _pinsToggle(int n) => GestureDetector(
+        onTap: () => setState(() {
+          _showPins = !_showPins;
+          _selId = null;
+        }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: cSurface,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: _showPins ? cBrandOrange : cBorder, width: _showPins ? 1.5 : 1),
+            boxShadow: [BoxShadow(color: Colors.black.withAlpha(40), blurRadius: 6)],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_showPins ? Icons.location_on : Icons.location_off_outlined,
+                size: 18, color: _showPins ? cBrandOrange : cMuted),
+            const SizedBox(width: 6),
+            Text(_showPins ? 'Submit saya ($n)' : 'Tampilkan submit saya',
+                style: bodyFont(size: 13, weight: FontWeight.w600, color: _showPins ? cText : cMuted)),
+          ]),
+        ),
+      );
+
+  Widget _selCard(Place p) => GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailTempatScreen(p))),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cSurface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 10)],
+          ),
+          child: Row(children: [
+            _thumb(p),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: headFont(size: 16, weight: FontWeight.w700, lineHeight: 22)),
+                const SizedBox(height: 4),
+                Text('${p.category.name} · ${fmtDate(p.date)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: bodyFont(size: 13, color: cMuted)),
+              ]),
+            ),
+            Icon(Icons.chevron_right, color: cMuted),
+          ]),
+        ),
+      );
+
+  Widget _fullMap(List<Place> ps) {
+    final sel = _showPins ? _sel(ps) : null;
+    return Stack(children: [
+      Positioned.fill(child: _map(_fc, ps, _showPins)),
+      Positioned(left: 12, top: 12, child: _pinsToggle(ps.length)),
+      Positioned(right: 12, bottom: sel != null ? 128 : 28, child: _controls(_fc, ps)),
+      if (sel == null) Positioned(left: 8, bottom: 6, child: _attribution()),
+      if (sel != null) Positioned(left: 12, right: 12, bottom: 12, child: _selCard(sel)),
+    ]);
+  }
 
   /// Gambar ilustrasi untuk kondisi kosong/error. Kalau aset belum dipasang, tampil teks biasa.
   Widget _emptyArt(String asset, String fallback) => Center(
@@ -325,8 +481,11 @@ class _MapScreenState extends State<MapScreen> {
 
           return Column(children: [
             _header(all.length, totalKm),
+            _modeToggle(),
             Expanded(
-              child: ListView(
+              child: _full
+                  ? _fullMap(ps)
+                  : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   _mapCard(ps),

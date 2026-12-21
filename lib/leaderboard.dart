@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'data.dart';
+import 'screens/feed_common.dart';
 import 'screens/public_profile.dart';
 import 'social.dart';
 import 'theme.dart';
+import 'tr.dart';
 
 /// Buka halaman peringkat penjelajah.
 void openLeaderboard(BuildContext context) {
@@ -65,6 +67,8 @@ class _Row {
   _Row(this.uid, this.name, this.xp, this.level, this.count);
 }
 
+/// Peringkat Komunitas (desain Figma). Data peringkat saat ini hanya "Semua Waktu";
+/// tab Minggu Ini / Bulan Ini butuh riwayat XP per periode, jadi belum aktif.
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
 
@@ -95,71 +99,160 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   void _reload() => setState(() => _f = _load());
 
-  String _rank(int i) => i == 0
-      ? '🥇'
-      : i == 1
-          ? '🥈'
-          : i == 2
-              ? '🥉'
-              : '#${i + 1}';
+  String _n(int v) {
+    final s = v.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  void _soon(String what) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what segera hadir')));
+
+  Widget _seg(String label, bool on, VoidCallback onTap) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? cSurface : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(label,
+                style: bodyFont(size: 13, weight: FontWeight.w700, color: on ? cText : cMuted)),
+          ),
+        ),
+      );
+
+  Widget _tile(_Row r, int i) {
+    final me = r.uid == Social.me;
+    final first = i == 0;
+    final dark = isDark.value;
+    final accent = dark ? cXpChipText : const Color(0xFF852400);
+    return GestureDetector(
+      onTap: () => openProfile(context, r.uid, r.name),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: first ? (dark ? cXpChipBg : const Color(0xFFFFEDE7)) : (me ? cCard : cSurface),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: first ? cBrandOrange : cBorder),
+        ),
+        child: Row(children: [
+          SizedBox(
+            width: 32,
+            child: Text('${i + 1}',
+                textAlign: TextAlign.center,
+                style: headFont(size: 18, weight: FontWeight.w800, color: first ? accent : cText)),
+          ),
+          const SizedBox(width: 8),
+          InitialAvatar(r.name, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${r.name}${me ? ' (Kamu)' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: headFont(size: 15, weight: FontWeight.w700, lineHeight: 20)),
+              Text('Level ${r.level} • ${r.count} tempat',
+                  style: bodyFont(size: 12, color: first ? accent : cMuted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text('${_n(r.xp)} XP',
+              style: headFont(size: 15, weight: FontWeight.w800, color: first ? accent : cText)),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Peringkat Penjelajah')),
-        body: FutureBuilder<List<_Row>>(
-          future: _f,
-          builder: (_, s) {
-            if (s.connectionState != ConnectionState.done) {
-              return Center(child: CircularProgressIndicator(color: cTeal));
-            }
-            if (s.hasError) {
-              return Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Gagal memuat: ${s.error}'),
-                  TextButton(onPressed: _reload, child: const Text('Coba lagi')),
-                ]),
-              );
-            }
-            final list = s.data ?? [];
-            if (list.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Belum ada data peringkat.\nSubmit tempat dulu, nanti kamu muncul di sini!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cMuted),
-                  ),
-                ),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: () async => _reload(),
-              child: ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                itemCount: list.length,
-                separatorBuilder: (_, __) => Divider(height: 1, color: cBorder),
-                itemBuilder: (_, i) {
-                  final r = list[i];
-                  final me = r.uid == Social.me;
-                  return ListTile(
-                    tileColor: me ? cTeal.withOpacity(0.15) : null,
-                    leading: SizedBox(
+        body: Column(children: [
+          Container(
+            decoration: BoxDecoration(color: cBg, border: Border(bottom: BorderSide(color: cBorder))),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Row(children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
                       width: 44,
-                      child: Center(
-                        child: Text(_rank(i), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      height: 44,
+                      decoration: BoxDecoration(color: cCard, shape: BoxShape.circle),
+                      child: Icon(Icons.arrow_back, size: 22, color: cText),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Peringkat Komunitas', style: headFont(size: 18, lineHeight: 24))),
+                ]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: cCard,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: cBorder),
+              ),
+              child: Row(children: [
+                _seg('Semua Waktu', true, () {}),
+                _seg('Minggu Ini', false, () => _soon('Peringkat mingguan')),
+                _seg('Bulan Ini', false, () => _soon('Peringkat bulanan')),
+              ]),
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<_Row>>(
+              future: _f,
+              builder: (_, s) {
+                if (s.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator(color: cBrandOrange));
+                }
+                if (s.hasError) {
+                  return Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('Gagal memuat: ${s.error}', textAlign: TextAlign.center),
+                      TextButton(onPressed: _reload, child: const Text('Coba lagi')),
+                    ]),
+                  );
+                }
+                final list = s.data ?? [];
+                if (list.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Belum ada data peringkat.\nSubmit tempat dulu, nanti kamu muncul di sini!',
+                        textAlign: TextAlign.center,
+                        style: bodyFont(size: 14, color: cMuted),
                       ),
                     ),
-                    title: Text('@${r.name}${me ? ' (kamu)' : ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text('Level ${r.level} · ${r.count} tempat'),
-                    trailing: Text('${r.xp} XP', style: TextStyle(color: cTeal, fontWeight: FontWeight.w800)),
-                    onTap: () => openProfile(context, r.uid, r.name),
                   );
-                },
-              ),
-            );
-          },
-        ),
+                }
+                return RefreshIndicator(
+                  onRefresh: () async => _reload(),
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) => _tile(list[i], i),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
       );
 }

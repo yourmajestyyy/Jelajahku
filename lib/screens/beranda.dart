@@ -7,6 +7,7 @@ import '../social.dart';
 import '../tr.dart';
 import '../data.dart';
 import '../theme.dart';
+import 'notifikasi.dart';
 import '../widgets.dart';
 import 'detail_tempat.dart';
 import 'tambah.dart';
@@ -193,8 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: () => ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Notifikasi segera hadir'))),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifikasiScreen())),
                 child: SizedBox(width: 40, height: 40, child: Icon(Icons.notifications_none, size: 20, color: cText)),
               ),
             ),

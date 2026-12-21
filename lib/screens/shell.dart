@@ -3,9 +3,9 @@ import '../nav.dart';
 import '../social.dart';
 import '../theme.dart';
 import '../tr.dart';
+import 'activity.dart';
 import 'beranda.dart';
 import 'jelajah.dart';
-import 'peta.dart';
 import 'profil.dart';
 import 'tambah.dart';
 
@@ -17,9 +17,10 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  // Urutan halaman (indeks dipakai juga oleh shellTab): 0 Peta, 1 Jelajah, 2 Beranda, 3 Profil.
+  // Urutan halaman (indeks dipakai juga oleh shellTab): 0 Aktivitas, 1 Jelajah, 2 Beranda, 3 Profil.
+  // Peta Eksplorasiku dibuka dari Profil (sesuai Figma), bukan lagi tab sendiri.
   int _i = 2;
-  static const _pages = [MapScreen(), ExploreScreen(), HomeScreen(), ProfileScreen()];
+  static const _pages = [ActivityScreen(), ExploreScreen(), HomeScreen(), ProfileScreen()];
 
   @override
   void initState() {
@@ -104,7 +105,7 @@ class _ShellState extends State<Shell> {
                       ),
                     ),
                   ),
-                  _item(0, Icons.map_outlined, Icons.map, 'Peta'),
+                  _item(0, Icons.emoji_events_outlined, Icons.emoji_events, 'Aktivitas'),
                   _item(3, Icons.person_outline, Icons.person, 'Profil'),
                 ]),
               ),

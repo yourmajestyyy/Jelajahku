@@ -4,6 +4,7 @@ import '../data.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../tr.dart';
+import 'peta.dart';
 import 'tambah_views.dart' show kGpsOkBg, kGpsOkText;
 
 /// Layar "Kunjungan Terverifikasi!" setelah tempat tersimpan.
@@ -16,6 +17,13 @@ class VisitSavedScreen extends StatelessWidget {
   void _go(BuildContext context, int tab) {
     Navigator.of(context).popUntil((r) => r.isFirst);
     shellTab.value = tab;
+  }
+
+  /// Peta Eksplorasiku sekarang layar sendiri (dibuka dari Profil), bukan tab.
+  void _openMap(BuildContext context) {
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    nav.push(MaterialPageRoute(builder: (_) => const MapScreen()));
   }
 
   @override
@@ -78,7 +86,7 @@ class VisitSavedScreen extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: cBorder)),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: () => _go(context, 0),
+                    onTap: () => _openMap(context),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       child: Center(
